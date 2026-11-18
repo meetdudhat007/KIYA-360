@@ -1,5 +1,14 @@
 # KIYA 360 — AI Handoff
 
+## Update — 18 November 2026 (read this first)
+
+- **Frappe is gone (`DEC-063`).** Branch `rebuild-django-nextjs` rebuilds KNIT 360 on Django + Next.js + MySQL. Everything below this section describes the Frappe build, which survives only in history at commit `142c5cc`.
+- **Plan and parity lists:** `docs/rebuild/00-plan.md` (12 steps), `01-frappe-inventory.md` (every record type and field), `02-proven-behaviour.md` (every check). Step 1, the foundation, is done; step 2 is platform masters.
+- **Run it:** see `README.md`. MySQL runs in Docker (`knit360-dev-mysql-1`, port 3307); Django on 8000; Next.js on 3000. `backend/.env` (ignored) holds the secrets and the local admin sign-in (`DEV_ADMIN_EMAIL` / `DEV_ADMIN_PASSWORD`).
+- **Old Frappe containers** `knit-bench`, `knit-db` and the two Redis containers were stopped, not deleted, and set not to restart; their volumes, and the `kiya360_*` volumes, still hold the old dev data.
+- **Not pushed.** Nothing on this branch is on GitHub. `main` on GitHub (`6b93487`) still has the Frappe build.
+- **Known noise:** `next dev` logs an 'instant navigation' validation message for the client-side pages; it is a development check, not a runtime error.
+
 ## Update — 28 October 2026 (read this first)
 
 This file's Phase 1 sections below are history. Implementation exists: `docs/PROJECT-STATE.md` ("Implementation State") is the current record.

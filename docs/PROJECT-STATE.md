@@ -1,5 +1,15 @@
 # KIYA 360 — PROJECT STATE
 
+## Rebuild — 18 November 2026
+
+KNIT 360 is being rebuilt on Django 5.2 + Next.js 16 + MySQL 8.4 (`DEC-063`), on branch `rebuild-django-nextjs`. Frappe has been removed; the sections below describe the Frappe build as it stood at commit `142c5cc` and are history. Progress is tracked in `docs/rebuild/00-plan.md`.
+
+| Item | Now |
+| --- | --- |
+| Built | Step 1 of 12: sign-in, roles, Company (server and screens) |
+| Automated checks | **9** Django tests on MySQL; `next build` and ESLint clean |
+| Parity target | 107 record types, 200 runtime checks and 44 structural tests from the Frappe build |
+
 ## Current Phase
 
 Phase 1 — Platform Architecture & System Design (Phase 1 Complete — Sealed Baseline)

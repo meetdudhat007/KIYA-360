@@ -1,8 +1,0 @@
-# Production build context: only the app and the production files.
-*
-!backend/knit360_core
-!infrastructure/production
-**/__pycache__
-**/*.pyc
-**/node_modules
-infrastructure/production/.env

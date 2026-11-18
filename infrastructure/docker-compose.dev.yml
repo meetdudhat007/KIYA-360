@@ -1,82 +1,25 @@
-# KNIT 360 local development stack.
+# The MySQL server KNIT 360 develops against (DEC-063). The Django server and
+# the Next.js app run on the host; see README.md.
 #
-# Bare Frappe only: no ERPNext, no HRMS. knit360_core must install on a site where
-# Frappe is the only app, and this stack is what proves it.
-#
-#   docker compose -f infrastructure/docker-compose.dev.yml up -d
-#
-# Then open http://knit360.localhost:8000 -- NOT http://localhost:8000.
-#
-# Cookies are scoped by hostname and ignore the port, so a second Frappe site on
-# localhost:8080 (an ERPNext instance kept for reference, say) shares one cookie
-# jar with this one. Frappe sets `sid` with no Domain attribute, so logging into
-# either site overwrites the other's session and the first silently logs out.
-# Two hostnames, two cookie jars, both sessions alive at once. *.localhost
-# resolves to 127.0.0.1 in browsers with no hosts-file entry needed.
-#
-# The bench container idles; work happens through `docker compose exec bench`.
-# backend/ is bind-mounted, so edits on the host are visible inside instantly.
+#   docker compose --env-file backend/.env -f infrastructure/docker-compose.dev.yml up -d
+
+name: knit360-dev
 
 services:
-  db:
-    image: mariadb:10.6
-    container_name: knit-db
-    command:
-      - --character-set-server=utf8mb4
-      - --collation-server=utf8mb4_unicode_ci
-      - --skip-character-set-client-handshake
-      - --skip-innodb-read-only-compressed
+  mysql:
+    image: mysql:8.4
+    restart: unless-stopped
     environment:
-      MARIADB_ROOT_PASSWORD: knitdev
+      MYSQL_ROOT_PASSWORD: ${DB_PASSWORD:?set DB_PASSWORD in backend/.env}
+      MYSQL_DATABASE: ${DB_NAME:-knit360}
+    command: ["--character-set-server=utf8mb4", "--collation-server=utf8mb4_unicode_ci"]
+    ports: ["127.0.0.1:${DB_PORT:-3307}:3306"]
     volumes:
-      - db-data:/var/lib/mysql
+      - mysql-data:/var/lib/mysql
     healthcheck:
-      test: ["CMD", "healthcheck.sh", "--connect", "--innodb_initialized"]
+      test: ["CMD", "mysqladmin", "ping", "-h", "127.0.0.1", "-uroot", "-p${DB_PASSWORD}"]
       interval: 5s
-      retries: 20
-
-  redis-cache:
-    image: redis:7-alpine
-    container_name: knit-redis-cache
-
-  redis-queue:
-    image: redis:7-alpine
-    container_name: knit-redis-queue
-
-  bench:
-    image: frappe/bench:latest
-    container_name: knit-bench
-    # Serve the default site if a bench exists, and idle otherwise, so the very
-    # first `up` (before the bench is built) still gives you a shell to work in.
-    # `bench serve` is a foreground process, so without this it dies with the
-    # container and has to be restarted by hand every session.
-    command: >
-      bash -lc '
-      if [ -f /home/frappe/frappe-bench/sites/common_site_config.json ]; then
-        cd /home/frappe/frappe-bench && exec bench serve --port 8000;
-      else
-        echo "no bench yet -- idling; build one, then restart this container";
-        exec sleep infinity;
-      fi'
-    working_dir: /home/frappe
-    user: frappe
-    environment:
-      SHELL: /bin/bash
-    volumes:
-      - bench-home:/home/frappe
-      # The KNIT 360 apps, edited on the host.
-      - ../backend:/mnt/knit:rw
-    ports:
-      - "8000:8000"   # Frappe web
-      - "9000:9000"   # socketio
-    depends_on:
-      db:
-        condition: service_healthy
-      redis-cache:
-        condition: service_started
-      redis-queue:
-        condition: service_started
+      retries: 30
 
 volumes:
-  db-data:
-  bench-home:
+  mysql-data:

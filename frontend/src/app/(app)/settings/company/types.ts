@@ -1,0 +1,23 @@
+export type Company = {
+  id: number;
+  company_name: string;
+  abbreviation: string;
+  business_type: string;
+  legal_entity: string;
+  default_currency: string;
+  country: string;
+  tax_registration_number: string;
+  registered_address: string;
+  contact_phone: string;
+  contact_email: string;
+  fiscal_year_start_date: string | null;
+  fiscal_year_end_date: string | null;
+  logo: string | null;
+  bank_name: string;
+  bank_account_number: string;
+  bank_branch: string;
+  bank_ifsc: string;
+  quotation_intro_title: string;
+  quotation_intro: string;
+  quotation_terms: string;
+};

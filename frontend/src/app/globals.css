@@ -1,0 +1,63 @@
+@import "tailwindcss";
+
+/* KNIT 360 tokens: one brand blue from the logo, neutral surfaces, and the
+   same names in light and dark so components never pick raw colours. */
+:root {
+  --background: #f6f7f9;
+  --surface: #ffffff;
+  --foreground: #111827;
+  --muted: #4b5563;
+  --line: #e5e7eb;
+  --brand: #1d4ed8;
+  --brand-strong: #1e40af;
+  --danger: #b91c1c;
+  --success: #15803d;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --background: #0b0f17;
+    --surface: #111827;
+    --foreground: #f3f4f6;
+    --muted: #9ca3af;
+    --line: #1f2937;
+    --brand: #60a5fa;
+    --brand-strong: #93c5fd;
+    --danger: #f87171;
+    --success: #4ade80;
+  }
+}
+
+@theme inline {
+  --color-background: var(--background);
+  --color-surface: var(--surface);
+  --color-foreground: var(--foreground);
+  --color-muted: var(--muted);
+  --color-line: var(--line);
+  --color-brand: var(--brand);
+  --color-brand-strong: var(--brand-strong);
+  --color-danger: var(--danger);
+  --color-success: var(--success);
+  --font-sans: var(--font-geist-sans);
+  --font-mono: var(--font-geist-mono);
+}
+
+body {
+  background: var(--background);
+  color: var(--foreground);
+  font-size: 14px;
+  line-height: 1.5;
+}
+
+/* One focus ring everywhere, visible on both themes. */
+:focus-visible {
+  outline: 2px solid var(--brand);
+  outline-offset: 2px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  * {
+    transition: none !important;
+    animation: none !important;
+  }
+}
