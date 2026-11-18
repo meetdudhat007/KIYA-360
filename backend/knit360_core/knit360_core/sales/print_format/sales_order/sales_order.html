@@ -1,24 +1,23 @@
 {#
-	The order acknowledgement a customer receives -- FR-SALES-003.
+	The order confirmation sent to a customer -- FR-SALES-002.
 
-	A thin wrapper: it says what this document is and what belongs in its
-	columns, then includes the shared layout. Everything about how it looks
-	lives in one place -- knit360_core/templates/print/document.html.
+	A thin wrapper around the GST tax-invoice layout (DEC-061), so the order
+	and the invoice that follows it look alike:
+	knit360_core/templates/print/tax_document.html.
 #}
-{% set heading = "SALES ORDER" %}
-{% set party_label = "To" %}
-{% set party_name = doc.customer %}
-{% set party_lines = [doc.get('billing_address'), doc.get('shipping_address')] %}
-{% set facts = [("Date", frappe.utils.format_date(doc.creation)), ("Your order no.", doc.customer_po_number), ("Your order date", frappe.utils.format_date(doc.customer_po_date) if doc.customer_po_date else ""), ("Quotation", doc.quotation)] %}
-{% set columns = [{"label": "Item", "key": "item_code"}, {"label": "Qty", "key": "qty", "align": "right"}, {"label": "Unit", "key": "uom"}, {"label": "Rate", "key": "rate", "align": "right", "money": true}, {"label": "Delivery", "key": "delivery_date"}, {"label": "Amount", "key": "amount", "align": "right", "money": true}] %}
-{% set rows = doc.items %}
-{% set totals = [("Net total", doc.net_total, false)] %}
-{% for tax in tax_lines(doc.net_total, doc.get('tax_template')) %}
-	{% set _ = totals.append((tax.component ~ " at " ~ tax.rate ~ "%", tax.amount, false)) %}
-{% endfor %}
-{% set _ = totals.append(("Order total", doc.grand_total, true)) %}
-{% set amount_in_words = frappe.utils.money_in_words(doc.grand_total, doc.get('currency') or 'INR') %}
-{% set terms = doc.payment_terms %}
-{% set closing = "We acknowledge your order on the terms above." %}
+{% set day = frappe.utils.format_date %}
+{% set cu = frappe.db.get_value("KNIT 360 Customer", doc.customer, ["customer_name", "address"], as_dict=True) or {} %}
+{% set dates = doc.items|selectattr("delivery_date")|map(attribute="delivery_date")|list %}
 
-{% include "knit360_core/templates/print/document.html" %}
+{% set heading = "SALES ORDER" %}
+{% set copy_label = "" %}
+{% set facts = [("Order No.", doc.name), ("Order Date", day(doc.creation)), ("Quotation", doc.quotation), ("Mode/Terms of Payment", doc.payment_terms)] %}
+{% set references = [("Buyer's Order No.", doc.customer_po_number), ("Buyer's Order Date", day(doc.customer_po_date))] %}
+{% set ship_to = (cu.customer_name or doc.customer, doc.shipping_address or cu.address, doc.tax_gstin_context) %}
+{% set bill_to = (cu.customer_name or doc.customer, doc.billing_address or cu.address, doc.tax_gstin_context) %}
+{% set box_label = "Terms of Delivery:" %}
+{% set box_text = ("Delivery by " ~ day(dates|max)) if dates else "" %}
+{% set declaration = "We acknowledge your order on the terms above." %}
+{% set footer = "This is a Computer Generated Sales Order" %}
+
+{% include "knit360_core/templates/print/tax_document.html" %}

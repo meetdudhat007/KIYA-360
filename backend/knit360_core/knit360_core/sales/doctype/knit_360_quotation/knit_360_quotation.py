@@ -25,6 +25,11 @@ SHAPE = totals.Shape(
 
 class KNIT360Quotation(Document):
 	def validate(self):
+		# Terms nobody typed are the company's standard ones (DEC-062); once
+		# filled they are this quotation's own, so editing them here sticks.
+		if not self.terms and self.company:
+			self.terms = frappe.db.get_value("KNIT 360 Company", self.company, "quotation_terms")
+
 		# Rates nobody typed come from the Item Price master -- FR-SALES-004.
 		price_list.apply(self, SHAPE, price_list.SELLING)
 		grand_total = totals.apply(self, SHAPE)

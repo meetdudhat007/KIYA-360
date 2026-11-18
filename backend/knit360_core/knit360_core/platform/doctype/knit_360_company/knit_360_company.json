@@ -18,6 +18,18 @@
   "registered_address",
   "contact_phone",
   "contact_email",
+  "sec_printing",
+  "company_logo",
+  "col_printing",
+  "bank_name",
+  "bank_account_number",
+  "bank_branch",
+  "bank_ifsc",
+  "sec_quotation",
+  "quotation_intro_title",
+  "quotation_intro",
+  "col_quotation",
+  "quotation_terms",
   "sec1",
   "fiscal_year_start_date",
   "fiscal_year_end_date",
@@ -108,6 +120,69 @@
    "fieldtype": "Data",
    "label": "Contact Email",
    "description": "Printed on documents, and the address replies are expected at."
+  },
+  {
+   "fieldname": "sec_printing",
+   "fieldtype": "Section Break",
+   "label": "Printing"
+  },
+  {
+   "fieldname": "company_logo",
+   "fieldtype": "Attach Image",
+   "label": "Logo",
+   "description": "Printed at the top of the tax invoice and the sales order."
+  },
+  {
+   "fieldname": "col_printing",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "bank_name",
+   "fieldtype": "Data",
+   "label": "Bank Name",
+   "description": "Printed on the tax invoice and the sales order, so the customer knows where to pay."
+  },
+  {
+   "fieldname": "bank_account_number",
+   "fieldtype": "Data",
+   "label": "Bank Account Number"
+  },
+  {
+   "fieldname": "bank_branch",
+   "fieldtype": "Data",
+   "label": "Bank Branch"
+  },
+  {
+   "fieldname": "bank_ifsc",
+   "fieldtype": "Data",
+   "label": "IFSC Code"
+  },
+  {
+   "fieldname": "sec_quotation",
+   "fieldtype": "Section Break",
+   "label": "Quotation"
+  },
+  {
+   "fieldname": "quotation_intro_title",
+   "fieldtype": "Data",
+   "label": "Introduction Heading",
+   "description": "The heading over the introduction on every quotation, e.g. Working Ethics."
+  },
+  {
+   "fieldname": "quotation_intro",
+   "fieldtype": "Text",
+   "label": "Introduction",
+   "description": "Printed near the top of every quotation. Leave empty to print none."
+  },
+  {
+   "fieldname": "col_quotation",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "quotation_terms",
+   "fieldtype": "Text",
+   "label": "Default Terms and Conditions",
+   "description": "One term per line. Copied into each new quotation, where it can be changed."
   },
   {
    "fieldname": "sec1",
@@ -276,7 +351,7 @@
  ],
  "index_web_pages_for_search": 0,
  "links": [],
- "modified": "2026-11-01 18:00:00.000000",
+ "modified": "2026-11-09 13:36:45.000000",
  "modified_by": "Administrator",
  "module": "Platform",
  "name": "KNIT 360 Company",

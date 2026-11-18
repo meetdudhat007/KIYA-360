@@ -1,0 +1,9 @@
+# HTTPS for KNIT 360: a free certificate for SITE_NAME, renewed by Caddy, and
+# every request passed to the nginx frontend. Plain http:// redirects to https://.
+{
+	email {$LETSENCRYPT_EMAIL}
+}
+
+{$SITE_NAME} {
+	reverse_proxy frontend:8080
+}

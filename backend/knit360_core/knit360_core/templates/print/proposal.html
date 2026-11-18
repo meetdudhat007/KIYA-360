@@ -1,0 +1,169 @@
+{#
+	The quotation as a commercial proposal -- FR-SALES-002 / FR-SALES-004, DEC-062.
+
+	Modelled on the quotation the client already sends: the company's name,
+	address and logo at the top of every page, red section bands, the
+	company's introduction, the subject, a line table with a delivery date
+	for each line, terms and conditions, and the person who made the
+	quotation signing it. The customer, number and date sit at the foot of
+	every page.
+
+	The header and footer use Frappe's own repeating blocks: #header-html is
+	shown on screen and moved into every PDF page's top margin, and
+	#footer-html appears only in the PDF, at the foot of every page. Their
+	height is why the format's top and bottom margins are larger than the
+	others'.
+
+	Nothing about the client is written here: the introduction and default
+	terms come off the Company record, the rest off the quotation.
+#}
+{% set co = frappe.db.get_value("KNIT 360 Company", doc.company, ["company_name", "registered_address", "tax_registration_number", "company_logo", "quotation_intro_title", "quotation_intro"], as_dict=True) or {} %}
+{% set cu = frappe.db.get_value("KNIT 360 Customer", doc.customer, ["customer_name", "address", "email", "phone"], as_dict=True) or {} %}
+{% set contact = (frappe.get_all("KNIT 360 Contact", filters={"customer": doc.customer}, fields=["contact_name", "email", "phone"], order_by="is_primary desc, creation asc", limit=1) or [{}])[0] %}
+{% set signer = frappe.db.get_value("User", doc.owner, ["full_name", "mobile_no", "phone"], as_dict=True) or {} %}
+{% set taxes = tax_lines(doc.net_total, doc.get("tax_template")) %}
+{% set day = frappe.utils.format_date %}
+{% set dated = day(doc.creation, "dd/MM/yyyy") %}
+{% set terms = [] %}
+{% if doc.payment_terms %}{% set _ = terms.append("Payment Terms: " ~ doc.payment_terms) %}{% endif %}
+{% for line in (doc.terms or "").split("\n") %}{% if line.strip() %}{% set _ = terms.append(line.strip()) %}{% endif %}{% endfor %}
+{% if doc.valid_till %}{% set _ = terms.append("Validity: Till " ~ day(doc.valid_till, "dd/MM/yyyy")) %}{% endif %}
+
+{% macro money(v) %}{{ frappe.utils.fmt_money(v or 0, 0 if (v or 0) == (v or 0)|round else 2, None, "#,##,###.##") }}{% endmacro %}
+{% macro band(title) %}<div class="tq-band">{{ title }}</div>{% endmacro %}
+
+<style>
+	.tq, .tq-head, .tq-foot { font-family: Cambria, Georgia, "Times New Roman", serif; color: #000; font-size: 9pt; }
+	.tq table { width: 100%; border-collapse: collapse; margin: 0 !important; }
+	.tq td, .tq th { padding: 4px 6px !important; vertical-align: top; color: #000; }
+	.tq-head { border-bottom: 2px solid #000; padding-bottom: 3px; }
+	.tq-head table { width: 100%; border-collapse: collapse; }
+	.tq-head td { padding: 0 !important; vertical-align: top; }
+	.tq-head .name { color: #e8112d; font-weight: bold; font-size: 11pt; }
+	.tq-head .lines { font-size: 8pt; line-height: 1.35; }
+	.tq-head img { max-width: 150pt; max-height: 40pt; }
+	.tq-band { background: #e8112d; color: #fff; text-align: center; font-weight: bold; font-size: 11pt; padding: 5px; margin: 12px 0 6px; }
+	.tq p { margin: 0 0 6px; text-align: justify; }
+	.tq .tq-lines { border: 1px solid #555; }
+	.tq .tq-lines th { background: #f6c3cc; font-weight: bold; text-align: center; vertical-align: middle; border: 1px solid #555; }
+	.tq .tq-lines td { border: 1px solid #555; text-align: center; vertical-align: middle; }
+	.tq .tq-lines td.desc { text-align: left; vertical-align: top; }
+	.tq .tq-lines tr.total td { background: #b3b0b0; font-weight: bold; }
+	.tq .tq-lines tr { page-break-inside: avoid; }
+	.tq ul { margin: 2px 0 0; padding-left: 28px; list-style: none; }
+	.tq ul li:before { content: "\27A2"; margin-left: -16px; margin-right: 6px; }
+	.tq ul.terms { padding-left: 34px; }
+	.tq ul.terms li { margin-bottom: 4px; }
+	.tq ul.terms li:before { content: "\2756"; margin-left: -18px; margin-right: 8px; }
+	.tq-foot { text-align: right; font-size: 8.5pt; line-height: 1.35; }
+</style>
+
+<div id="header-html" class="hidden-pdf">
+	<div class="tq-head">
+		<table>
+			<tr>
+				<td>
+					<div class="name">{{ co.company_name or doc.company }}</div>
+					<div class="lines">
+						{{ (co.registered_address or "")|replace("\n", "<br>") }}
+						{% if co.tax_registration_number %}<br><b>GST:</b> {{ co.tax_registration_number }}{% endif %}
+					</div>
+				</td>
+				<td style="text-align:right;width:40%">{% if co.company_logo %}<img src="{{ co.company_logo }}">{% endif %}</td>
+			</tr>
+		</table>
+	</div>
+</div>
+
+<div class="tq">
+	{{ band("QUOTATION") }}
+	<table>
+		<tr>
+			<td style="padding-left:0 !important">
+				To,<br>
+				<b>{{ cu.customer_name or doc.customer }}</b><br><br>
+				{% if contact.contact_name %}<b>{{ contact.contact_name }}</b><br><br>{% endif %}
+				{% if cu.address %}{{ cu.address|replace("\n", "<br>") }}<br>{% endif %}
+				<b>Email:</b> {{ contact.email or cu.email or "" }}<br>
+				<b>Mobile:</b> {{ contact.phone or cu.phone or "" }}
+			</td>
+			<td style="text-align:right;vertical-align:middle;width:40%">
+				<b>Quotation No.:</b> {{ doc.name }}<br>
+				<b>Date:</b> {{ dated }}
+			</td>
+		</tr>
+	</table>
+
+	{% if co.quotation_intro %}
+		{{ band((co.quotation_intro_title or "About Us")|upper) }}
+		{% for para in co.quotation_intro.split("\n") %}{% if para.strip() %}<p>{{ para }}</p>{% endif %}{% endfor %}
+	{% endif %}
+
+	{{ band("COMMERCIAL PROPOSAL") }}
+	{% if doc.subject %}<p style="margin:8px 10px 12px"><b><u>Subject:</u> {{ doc.subject }}</b></p>{% endif %}
+
+	<table class="tq-lines">
+		<thead>
+			<tr>
+				<th style="width:8%">Sr. No.</th>
+				<th>Description</th>
+				<th style="width:7%">Qty</th>
+				<th style="width:12%">Delivery Date</th>
+				<th style="width:14%">Price / Unit</th>
+				<th style="width:15%">Total</th>
+			</tr>
+		</thead>
+		<tbody>
+			{% for row in doc.items %}
+				{% set item = frappe.db.get_value("KNIT 360 Item", row.item_code, "item_name") %}
+				{% set points = (row.description or "").split("\n")|map("trim")|select|list %}
+				<tr>
+					<td>{{ loop.index }}</td>
+					<td class="desc">
+						<b>{{ item or row.item_code }}</b>
+						{% if points and points != [item] %}<ul>{% for point in points %}<li>{{ point }}</li>{% endfor %}</ul>{% endif %}
+					</td>
+					<td>{{ "%g"|format(row.qty or 0) }}</td>
+					<td>{{ row.get("delivery") or "" }}</td>
+					<td>{{ money(row.unit_rate) }}</td>
+					<td>{{ money(row.amount) }}</td>
+				</tr>
+			{% endfor %}
+			<tr class="total">
+				<td colspan="5" style="text-align:right">Amount</td>
+				<td>{{ money(doc.net_total) }}</td>
+			</tr>
+			{% if taxes %}
+				{% for t in taxes %}
+					<tr><td colspan="5" style="text-align:right">{{ t.component }} @ {{ "%g"|format(t.rate) }}%</td><td>{{ money(t.amount) }}</td></tr>
+				{% endfor %}
+				<tr class="total"><td colspan="5" style="text-align:right">Total</td><td>{{ money(doc.grand_total) }}</td></tr>
+			{% endif %}
+		</tbody>
+	</table>
+
+	{% if terms %}
+		{{ band("TERMS & CONDITIONS") }}
+		<ul class="terms">
+			{% for term in terms %}
+				{% set label, sep, rest = term.partition(":") %}
+				<li>{% if sep and label|length < 40 %}<b>{{ label }}:</b>{{ rest }}{% else %}{{ term }}{% endif %}</li>
+			{% endfor %}
+		</ul>
+	{% endif %}
+
+	<div style="margin-top:22px;page-break-inside:avoid">
+		<b>For,</b><br>
+		{% if co.company_logo %}<img src="{{ co.company_logo }}" style="max-width:90pt;max-height:24pt;margin:4px 0"><br>{% else %}<b>{{ co.company_name or doc.company }}</b><br>{% endif %}
+		<b>{{ signer.full_name or "" }}</b><br>
+		{{ signer.mobile_no or signer.phone or "" }}
+	</div>
+</div>
+
+<div id="footer-html" class="visible-pdf">
+	<div class="tq-foot">
+		<b>{{ cu.customer_name or doc.customer }}</b><br>
+		<b>Ref No.:</b> {{ doc.name }}<br>
+		Date: {{ dated }}
+	</div>
+</div>

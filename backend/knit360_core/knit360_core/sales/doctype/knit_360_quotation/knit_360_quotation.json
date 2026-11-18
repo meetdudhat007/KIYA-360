@@ -15,6 +15,7 @@
   "currency",
   "price_list",
   "valid_till",
+  "subject",
   "knit360_business_status",
   "sec1",
   "items",
@@ -23,7 +24,8 @@
   "net_total",
   "total_taxes",
   "grand_total",
-  "payment_terms"
+  "payment_terms",
+  "terms"
  ],
  "fields": [
   {
@@ -80,6 +82,12 @@
    "fieldtype": "Date",
    "label": "Valid Till",
    "description": "Quotation validity expiry date"
+  },
+  {
+   "fieldname": "subject",
+   "fieldtype": "Data",
+   "label": "Subject",
+   "description": "Printed under Commercial Proposal, e.g. Quotation for commissioning of induction furnace."
   },
   {
    "fieldname": "knit360_business_status",
@@ -142,11 +150,17 @@
    "fieldtype": "Small Text",
    "label": "Payment Terms",
    "description": "Payment terms"
+  },
+  {
+   "fieldname": "terms",
+   "fieldtype": "Text",
+   "label": "Terms and Conditions",
+   "description": "One term per line, e.g. Freight: As actual paid by customer. Filled from the company's default terms when left empty."
   }
  ],
  "index_web_pages_for_search": 0,
  "links": [],
- "modified": "2026-09-22 00:00:00.000000",
+ "modified": "2026-11-09 13:36:45.000000",
  "modified_by": "Administrator",
  "module": "Sales",
  "name": "KNIT 360 Quotation",

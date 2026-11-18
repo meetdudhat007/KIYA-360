@@ -10,6 +10,7 @@
   "item_code",
   "description",
   "qty",
+  "delivery",
   "uom",
   "unit_rate",
   "price_list_rate",
@@ -37,6 +38,13 @@
    "label": "Quantity",
    "description": "Line items",
    "in_list_view": 1
+  },
+  {
+   "fieldname": "delivery",
+   "fieldtype": "Data",
+   "label": "Delivery Date",
+   "in_list_view": 1,
+   "description": "A date, or words such as After erection."
   },
   {
    "fieldname": "uom",
@@ -75,7 +83,7 @@
  ],
  "index_web_pages_for_search": 0,
  "links": [],
- "modified": "2026-09-22 00:00:00.000000",
+ "modified": "2026-11-09 13:36:45.000000",
  "modified_by": "Administrator",
  "module": "Sales",
  "name": "KNIT 360 Quotation Item",

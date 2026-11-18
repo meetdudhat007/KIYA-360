@@ -1,0 +1,20 @@
+.ti, .ti table { width: 100%; border-collapse: collapse; margin: 0 !important; }
+.ti { font-family: Georgia, "Times New Roman", serif; font-size: 8.5pt; color: #000; }
+.ti td, .ti th { padding: 2px 4px !important; vertical-align: top; font-weight: normal; color: #000; }
+.ti .ti-flush { padding: 0 !important; }
+.ti .ti-box > td, .ti .ti-box > th { border: 1px solid #000; }
+.ti .ti-h { font-weight: bold; font-size: 9.5pt; }
+.ti .ti-n { font-weight: bold; font-size: 10pt; }
+.ti .ti-s { font-size: 8pt; line-height: 1.45; }
+.ti .ti-kv td { padding: 1px 0 !important; border: 0; }
+.ti .ti-title { background: #e8112d; color: #fff; font-size: 14pt; font-weight: bold; padding: 3px 16px; display: inline-block; }
+.ti-lines > thead > tr > th { font-weight: bold; text-align: center; vertical-align: middle; }
+.ti-lines > tbody > tr > td { border-left: 1px solid #000; border-right: 1px solid #000; }
+.ti-lines > tbody > tr.ti-box > td { border: 1px solid #000; }
+.ti .c { text-align: center; }
+.ti .r { text-align: right; }
+.ti .ti-row td { padding-top: 4px !important; padding-bottom: 4px !important; }
+.ti .ti-extra { font-style: italic; font-weight: bold; text-align: right; }
+.ti thead { display: table-header-group; }
+.ti tr { page-break-inside: avoid; }
+.ti .ti-logo { width: 120pt; height: 37pt; }

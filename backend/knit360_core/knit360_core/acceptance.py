@@ -3882,7 +3882,8 @@ def s_every_document_has_a_format():
 def s_invoice_prints():
 	invoice = a_posted_invoice(12500)
 	html = printed(invoice.doctype, invoice.name)
-	for fragment in ("TAX INVOICE", invoice.name, "Amount payable", "AMOUNT IN WORDS"):
+	for fragment in ("TAX INVOICE", invoice.name, "Amount Chargeable (In Words)",
+	                 "Twelve Thousand Five Hundred"):
 		expect(fragment.lower() in html.lower(), f"the printed invoice has no {fragment!r}")
 	expect(
 		"12,500" in html,
@@ -3912,10 +3913,30 @@ def s_tax_prints_by_component():
 	).insert(ignore_permissions=True)
 	engine.transition("KNIT 360 Sales Invoice", invoice.name, "Posted / Unpaid")
 	html = printed("KNIT 360 Sales Invoice", invoice.name)
-	expect("CGST at 9" in html, "the printed invoice does not name CGST and its rate")
-	expect("SGST at 9" in html, "the printed invoice does not name SGST and its rate")
+	for component in ("CGST", "SGST"):
+		expect(component in html, f"the printed invoice does not name {component}")
+	expect("9%" in html, "the printed invoice does not show the 9% rate")
+	expect(html.count("90.00") >= 2, "the printed invoice does not show 90.00 for each component")
 	frappe.db.commit()
-	return f"{invoice.name} prints CGST at 9% and SGST at 9% as separate lines"
+	return f"{invoice.name} prints CGST at 9% and SGST at 9%, 90.00 each"
+
+
+@check("S. Printing", "A sales order prints like the tax invoice, with the company's bank")
+def s_order_prints_like_the_invoice():
+	"""DEC-061. The order and the invoice that follows it look alike, and the
+	bank details customers pay into come off the Company record."""
+	frappe.db.set_value(
+		COMPANY_DOCTYPE, COMPANY,
+		{"bank_name": "Acceptance Bank", "bank_account_number": "000111222", "bank_ifsc": "ACPT0000001"},
+		update_modified=False,
+	)
+	order = a_confirmed_order(an_item("Acceptance Printed Coil"), 2, 500)
+	html = printed(order.doctype, order.name)
+	for fragment in ("SALES ORDER", order.name, "Acceptance Bank", "000111222",
+	                 "ACPT0000001", "Amount Chargeable (In Words)"):
+		expect(fragment in html, f"the printed order has no {fragment!r}")
+	frappe.db.commit()
+	return f"{order.name} prints in the tax-invoice layout with the company's bank details"
 
 
 @check("S. Printing", "A delivery note carries no money at all")
@@ -3952,11 +3973,46 @@ def s_letterhead_is_the_company():
 	for fragment in (COMPANY, "Unit 9, Acceptance Estate", "acceptance@example.com"):
 		expect(fragment in content, f"the letterhead does not carry {fragment!r}")
 
+	note = a_credit_note(500)
+	html = printed(note.doctype, note.name, letterhead=COMPANY)
+	expect("Unit 9, Acceptance Estate" in html, "the letterhead did not reach the printed credit note")
+
+	# DEC-061: the tax invoice prints the seller in its own header, not a letterhead.
 	invoice = a_posted_invoice(2000)
-	html = printed(invoice.doctype, invoice.name, letterhead=COMPANY)
-	expect(COMPANY in html, "the letterhead did not reach the printed document")
+	html = printed(invoice.doctype, invoice.name)
+	expect("Unit 9, Acceptance Estate" in html, "the tax invoice does not print the company's address")
 	frappe.db.commit()
-	return f"the {COMPANY} letterhead carries its address and reaches the page"
+	return f"the {COMPANY} address reaches the credit note's letterhead and the invoice's header"
+
+
+@check("S. Printing", "A quotation prints as a proposal, with the company's introduction and terms")
+def s_quotation_prints_as_a_proposal():
+	"""DEC-062. The introduction and the standard terms are the company's; a
+	new quotation takes the terms as its own, and prints its subject and each
+	line's delivery."""
+	frappe.db.set_value(
+		COMPANY_DOCTYPE, COMPANY,
+		{
+			"quotation_intro_title": "Working Ethics",
+			"quotation_intro": "Acceptance introduction paragraph.",
+			"quotation_terms": "Freight: As actual paid by customer.\nDelivery Time: NA",
+		},
+		update_modified=False,
+	)
+	quotation = a_quotation(an_item("Acceptance Printed Coil"), 1, 130000)
+	expect(
+		quotation.terms == "Freight: As actual paid by customer.\nDelivery Time: NA",
+		f"a new quotation did not take the company's terms: {quotation.terms!r}",
+	)
+	frappe.db.set_value(quotation.doctype, quotation.name, "subject", "Acceptance commissioning")
+	frappe.db.set_value(quotation.items[0].doctype, quotation.items[0].name, "delivery", "After erection")
+	html = printed(quotation.doctype, quotation.name)
+	for fragment in ("QUOTATION", quotation.name, "WORKING ETHICS", "Acceptance introduction paragraph.",
+	                 "Acceptance commissioning", "After erection", "As actual paid by customer.",
+	                 "1,30,000"):
+		expect(fragment in html, f"the printed quotation has no {fragment!r}")
+	frappe.db.commit()
+	return f"{quotation.name} prints the introduction, subject, delivery and the company's terms"
 
 
 @check("S. Printing", "A letterhead somebody edited by hand is left alone")
@@ -3978,24 +4034,29 @@ def s_letterhead_respects_an_edit():
 	return "an edited letterhead survives a migrate; only generated ones are refreshed"
 
 
-@check("S. Printing", "One layout serves every format")
+@check("S. Printing", "Every format draws from a shared layout")
 def s_one_layout():
-	"""Six copies of a layout is six places for the columns to drift apart."""
+	"""Six copies of a layout is six places for the columns to drift apart.
+	DEC-061: the invoice and the order share the GST tax-invoice layout;
+	DEC-062: the quotation has the proposal layout; the other three share the
+	plain one."""
 	import pathlib as _pathlib
 
 	root = _pathlib.Path(frappe.get_app_path("knit360_core"))
-	shared = root / "templates" / "print" / "document.html"
-	expect(shared.exists(), "the shared print layout is missing")
+	shared = ("templates/print/document.html", "templates/print/tax_document.html",
+	          "templates/print/proposal.html")
+	missing = [path for path in shared if not (root / path).exists()]
+	expect(not missing, f"these shared print layouts are missing: {missing}")
 
 	formats = list(root.glob("*/print_format/*/*.html"))
 	expect(len(formats) == len(PRINT_FORMATS), f"{len(formats)} format files, expected 6")
 
 	standalone = [
 		path.name for path in formats
-		if "templates/print/document.html" not in path.read_text(encoding="utf-8")
+		if not any(layout in path.read_text(encoding="utf-8") for layout in shared)
 	]
 	expect(not standalone, f"these formats carry their own layout: {standalone}")
-	return f"{len(formats)} formats, all drawing from one layout"
+	return f"{len(formats)} formats, all drawing from the {len(shared)} shared layouts"
 
 
 # --- T. order to invoice without re-typing ------------------------------
