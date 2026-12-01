@@ -48,6 +48,14 @@ export const NAV: NavGroup[] = [
     ],
   },
   {
+    title: "Manufacturing",
+    items: [
+      { route: "work-orders", label: "Work Orders" },
+      { route: "boms", label: "BOMs" },
+      { route: "material-plans", label: "Material Plans" },
+    ],
+  },
+  {
     title: "Quality",
     items: [
       { route: "quality-inspections", label: "Quality Inspections" },
