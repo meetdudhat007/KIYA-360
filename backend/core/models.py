@@ -45,6 +45,38 @@ class StatusLog(models.Model):
         indexes = [models.Index(fields=["record_type", "record_id"])]
 
 
+class Comment(models.Model):
+    """A note on any record, optionally typed -- after a call the rep picks
+    Call and writes what was said (the lead page's comments in the Frappe
+    build)."""
+
+    TYPES = [(name, name) for name in ("Call", "Meeting", "Email", "Other")]
+
+    record_type = models.CharField(max_length=100)
+    record_id = models.BigIntegerField()
+    comment_type = models.CharField("type", max_length=20, choices=TYPES, blank=True)
+    text = models.TextField()
+    created_by = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, on_delete=models.SET_NULL, related_name="+")
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["created_at", "id"]
+        indexes = [models.Index(fields=["record_type", "record_id"])]
+
+
+class Notification(models.Model):
+    """A message in someone's bell, such as a task falling due."""
+
+    user = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="notifications")
+    text = models.CharField(max_length=255)
+    link = models.CharField(max_length=255, blank=True)
+    read = models.BooleanField(default=False)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["-created_at", "-id"]
+
+
 class NamingSeries(models.Model):
     """The last number handed out for each prefix, e.g. QTN-2026- -> 41."""
 

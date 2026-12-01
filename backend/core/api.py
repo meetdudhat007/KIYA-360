@@ -222,6 +222,11 @@ class KnitMetadata(SimpleMetadata):
             list_display=list(getattr(view, "list_display", ())),
             fieldsets=getattr(view, "fieldsets", None),
             searchable=bool(getattr(view, "search_fields", ())),
+            # Fields the list offers as dropdown filters, and lists of
+            # related records shown inside the form (a lead's tasks).
+            list_filters=list(getattr(view, "list_filters", ())),
+            related_lists=list(getattr(view, "related_lists", ())),
+            record_type=model._meta.label_lower,
             has_status=issubclass(model, lifecycle.StatusRecord),
             # Choices a new record narrows to, e.g. no Stage Detail at New Lead.
             new_options={f"{name}_options": options for name, options in model().field_options().items()}

@@ -2,7 +2,9 @@
 
 import { useParams, useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useState } from "react";
+import { Activity } from "@/components/activity";
 import { LinkSelect } from "@/components/link-select";
+import { RelatedList } from "@/components/related-list";
 import { newKey, TableEditor, type TableRow } from "@/components/table-editor";
 import { Button, Notice, PageHeader, Panel } from "@/components/ui";
 import { api, ApiError } from "@/lib/api";
@@ -76,13 +78,26 @@ function readForm(form: FormData, fields: Record<string, FieldMeta>) {
   return body;
 }
 
+// A new form opened from another record carries it in the address, e.g.
+// /tasks/new?lead=5&lead_display=... from a lead's tasks.
+function prefill(params: URLSearchParams, fields: Record<string, FieldMeta>) {
+  const values: Record<string, unknown> = {};
+  for (const [key, value] of params.entries()) {
+    const field = fields[key.replace(/_display$/, "")];
+    if (!field) continue;
+    values[key] = field.related && !key.endsWith("_display") ? Number(value) : value;
+  }
+  return values;
+}
+
 // Any record type's form: fields, sections, rows, status and permissions
 // all come from the server.
 export default function RecordForm() {
   const { resource, id } = useParams<{ resource: string; id: string }>();
   const isNew = id === "new";
   const router = useRouter();
-  const justSaved = useSearchParams().get("saved") === "1";
+  const params = useSearchParams();
+  const justSaved = params.get("saved") === "1";
   const { meta, error: metaError } = useMeta(resource);
   const [row, setRow] = useState<Record_ | null>(isNew ? {} : null);
   const [tables, setTables] = useState<Record<string, TableRow[]>>({});
@@ -113,7 +128,7 @@ export default function RecordForm() {
   const canWrite = isNew ? meta.can_write : (row.can_write ?? meta.can_write);
   // A new record starts from the model's defaults, such as Is active ticked.
   const values: Record_ = isNew
-    ? { ...Object.fromEntries(Object.entries(meta.fields).filter(([, field]) => field.default !== undefined).map(([name, field]) => [name, field.default])), ...meta.new_options, ...row }
+    ? { ...Object.fromEntries(Object.entries(meta.fields).filter(([, field]) => field.default !== undefined).map(([name, field]) => [name, field.default])), ...meta.new_options, ...prefill(params, meta.fields), ...row }
     : row;
   const names = Object.keys(meta.fields).filter((name) => !HIDDEN.has(name) && !(isNew && meta.fields[name].read_only));
   const sections = meta.fieldsets ?? [
@@ -243,6 +258,12 @@ export default function RecordForm() {
           </fieldset>
         </Panel>
       ))}
+
+      {!isNew &&
+        meta.related_lists.map((list) => (
+          <RelatedList key={list.route} {...list} parentId={id} parentDisplay={String(row.display ?? "")} />
+        ))}
+      {!isNew && <Activity recordType={meta.record_type} recordId={id} refresh={version} />}
     </form>
   );
 }

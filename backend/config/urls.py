@@ -5,6 +5,7 @@ from django.urls import include, path
 from rest_framework.routers import DefaultRouter
 
 from accounts.views import Users
+from core.activity import Activity, Bell
 from core.views import CompanyViewSet
 from crm.views import ROUTES as CRM
 from masters.views import ROUTES as MASTERS
@@ -29,6 +30,8 @@ def route_of(model):
 urlpatterns = [
     path("admin/", admin.site.urls),
     path("api/auth/", include("accounts.urls")),
+    path("api/activity", Activity.as_view()),
+    path("api/bell", Bell.as_view()),
     path("api/", include(router.urls)),
 ]
 

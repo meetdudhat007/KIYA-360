@@ -194,3 +194,47 @@ class CRM(APITestCase):
         self.assertEqual(fields["converted_customer"]["related"], "customers")
         self.assertIn("person_name", fields["persons"]["child"]["children"])
         self.assertEqual(fields["access"]["child"]["children"]["employee"]["related"], "employees")
+
+    # Step 3b: activity, filters, reminders ---------------------------------
+
+    def test_comments_and_status_moves_make_up_a_records_activity_for_those_who_can_open_it(self):
+        lead = self.lead(self.admin)
+        self.move(self.admin, lead, "Initial Contact")
+        posted = self.admin.post("/api/activity", {"record_type": "crm.lead", "record_id": lead["id"], "comment_type": "Call", "text": "Spoke to Kuldip"}, format="json")
+        self.assertEqual(posted.status_code, 201)
+        activity = self.admin.get(f"/api/activity?record_type=crm.lead&record_id={lead['id']}").json()
+        self.assertEqual([(entry["kind"], entry["type"], entry["text"]) for entry in activity],
+                         [("status", "", "New Lead → Initial Contact"), ("comment", "Call", "Spoke to Kuldip")])
+        outsider = self.login("outsider")
+        self.assertEqual(outsider.get(f"/api/activity?record_type=crm.lead&record_id={lead['id']}").status_code, 404)
+        self.assertEqual(outsider.post("/api/activity", {"record_type": "crm.lead", "record_id": lead["id"], "text": "x"}, format="json").status_code, 404)
+
+    def test_the_lead_list_offers_its_filters_and_the_form_its_tasks(self):
+        meta = self.admin.options("/api/leads").json()
+        self.assertEqual(meta["list_filters"], ["status", "assigned_to", "territory"])
+        self.assertEqual(meta["related_lists"][0]["route"], "tasks")
+        self.lead(self.admin)
+        self.assertEqual(self.admin.get("/api/leads?status=New Lead").json()["count"], 1)
+        self.assertEqual(self.admin.get("/api/leads?status=Lost").json()["count"], 0)
+
+    def test_the_bell_reminds_a_tasks_creator_once_when_due_and_never_for_a_done_one(self):
+        from datetime import datetime, time
+
+        from django.utils import timezone
+
+        from .reminders import send_reminders
+
+        rep = self.login("rep")
+        lead = self.lead(rep)
+        make = lambda when, done=False: rep.post("/api/tasks", {"lead": lead["id"], "task_type": "Call", "due_date": "2026-12-02", "due_time": when, "description": "Ring", "done": done}, format="json")  # noqa: E731
+        make("10:00")
+        make("10:00", done=True)
+        make("16:00")
+        noon = timezone.make_aware(datetime.combine(date(2026, 12, 2), time(12, 0)))
+        self.assertEqual(send_reminders(noon), 1)
+        self.assertEqual(send_reminders(noon), 0)
+        bell = rep.get("/api/bell").json()
+        self.assertEqual(bell["unread"], 1)
+        self.assertIn("Call at 10:00: Shaifali Steels", bell["results"][0]["text"])
+        rep.post("/api/bell")
+        self.assertEqual(rep.get("/api/bell").json()["unread"], 0)

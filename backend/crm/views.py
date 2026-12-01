@@ -35,6 +35,11 @@ class LeadViewSet(RecordViewSet):
         "persons__person_name", "persons__email", "persons__phone", "persons__designation", "persons__department",
     ]
     ordering_fields = "__all__"
+    list_filters = ["status", "assigned_to", "territory"]
+    related_lists = [{
+        "title": "Tasks", "route": "tasks", "field": "lead",
+        "columns": ["due_date", "due_time", "task_type", "description"], "toggle": "done",
+    }]
     record_actions = [
         ("convert", "Convert to customer", lambda lead: lead.status == "Qualified" and not lead.converted_opportunity_id),
     ]

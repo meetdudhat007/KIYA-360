@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useParams } from "next/navigation";
 import { useEffect, useState } from "react";
+import { LinkSelect } from "@/components/link-select";
 import { ButtonLink, Notice, PageHeader } from "@/components/ui";
 import { api, ApiError, type Page } from "@/lib/api";
 import { shown, useMeta, type Row } from "@/lib/meta";
@@ -17,6 +18,7 @@ export default function RecordList() {
   const [search, setSearch] = useState("");
   const [query, setQuery] = useState("");
   const [error, setError] = useState("");
+  const [filters, setFilters] = useState<Record<string, string>>({});
 
   useEffect(() => {
     const timer = setTimeout(() => setQuery(search.trim()), 250);
@@ -24,10 +26,16 @@ export default function RecordList() {
   }, [search]);
 
   useEffect(() => {
-    api<Page<Row>>(`${resource}?page=${page}${query ? `&search=${encodeURIComponent(query)}` : ""}`)
+    const narrowed = Object.entries(filters).filter(([, value]) => value).map(([key, value]) => `&${key}=${encodeURIComponent(value)}`).join("");
+    api<Page<Row>>(`${resource}?page=${page}${query ? `&search=${encodeURIComponent(query)}` : ""}${narrowed}`)
       .then(setRows)
       .catch((failure) => setError(failure instanceof ApiError ? failure.message : "Could not load the list."));
-  }, [resource, page, query]);
+  }, [resource, page, query, filters]);
+
+  const filterBy = (key: string, value: string) => {
+    setFilters((current) => ({ ...current, [key]: value }));
+    setPage(1);
+  };
 
   const title = labelOf(resource) ?? meta?.title ?? "";
   if (metaError) return <Notice>{metaError}</Notice>;
@@ -39,8 +47,9 @@ export default function RecordList() {
       <PageHeader title={title}>
         {meta.can_write && <ButtonLink href={`/${resource}/new`}>New</ButtonLink>}
       </PageHeader>
+      <div className="mb-4 flex flex-wrap items-end gap-3">
       {meta.searchable && (
-        <div className="mb-4 max-w-sm">
+        <div className="w-full max-w-sm">
           <label htmlFor="search" className="sr-only">Search {title}</label>
           <input
             id="search"
@@ -55,9 +64,29 @@ export default function RecordList() {
           />
         </div>
       )}
+      {meta.list_filters.map((key) => {
+        const field = meta.fields[key];
+        if (!field) return null;
+        return (
+          <div key={key} className="w-48">
+            <label htmlFor={`filter-${key}`} className="mb-1 block text-xs font-medium text-muted">{field.label}</label>
+            {field.related ? (
+              <LinkSelect name={`filter-${key}`} label={field.label} related={field.related} value={null} display={null}
+                onChange={(id) => filterBy(key, id ? String(id) : "")} />
+            ) : (
+              <select id={`filter-${key}`} value={filters[key] ?? ""} onChange={(event) => filterBy(key, event.target.value)}
+                className="block w-full min-h-10 rounded-md border border-line bg-surface px-2 text-sm">
+                <option value="">All</option>
+                {field.choices?.map((choice) => <option key={choice.value} value={choice.value}>{choice.display_name}</option>)}
+              </select>
+            )}
+          </div>
+        );
+      })}
+      </div>
       {error && <Notice>{error}</Notice>}
       {!rows && !error && <p className="text-muted" role="status">Loading…</p>}
-      {rows?.count === 0 && <p className="text-muted">{query ? "Nothing matches that search." : `No ${title.toLowerCase()} yet.`}</p>}
+      {rows?.count === 0 && <p className="text-muted">{query || Object.values(filters).some(Boolean) ? "Nothing matches." : `No ${title.toLowerCase()} yet.`}</p>}
       {!!rows?.count && (
         <>
           <div className="overflow-x-auto rounded-lg border border-line bg-surface">

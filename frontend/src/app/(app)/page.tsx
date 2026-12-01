@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { TaskBoard } from "@/components/task-board";
 import { ButtonLink, PageHeader, Panel } from "@/components/ui";
 import { api, type Page } from "@/lib/api";
 import { useSession } from "@/lib/session";
@@ -36,6 +37,9 @@ export default function Home() {
           </p>
         )}
       </Panel>
+      <div className="mt-5 max-w-2xl">
+        <TaskBoard />
+      </div>
     </>
   );
 }

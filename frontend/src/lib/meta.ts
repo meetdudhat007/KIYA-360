@@ -29,6 +29,9 @@ export type Meta = {
   searchable: boolean;
   has_status: boolean;
   new_options: Record<string, string[]>;
+  list_filters: string[];
+  related_lists: { title: string; route: string; field: string; columns: string[]; toggle?: string }[];
+  record_type: string;
 };
 
 export type Row = Record<string, unknown> & { id: number; display: string };
@@ -56,6 +59,7 @@ export function shown(field: FieldMeta | undefined, row: Row, key: string): stri
   if (field?.type === "boolean") return value ? "Yes" : "No";
   if (field?.choices) return field.choices.find((choice) => choice.value === value)?.display_name ?? String(value);
   if (field?.type === "date") return day(String(value));
+  if (field?.type === "time") return String(value).slice(0, 5);
   if (field?.type === "datetime") return `${day(String(value))} ${String(value).slice(11, 16)}`;
   return String(value);
 }

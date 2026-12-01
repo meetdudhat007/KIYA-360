@@ -4,6 +4,7 @@ import Image from "next/image";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
+import { Bell } from "@/components/bell";
 import { NAV } from "@/lib/resources";
 import { useSession } from "@/lib/session";
 
@@ -29,6 +30,8 @@ export default function Shell({ children }: { children: React.ReactNode }) {
         <span className="flex items-center gap-2 font-semibold">
           <Image src="/knit360-logo.svg" alt="" width={24} height={24} /> KNIT 360
         </span>
+        <span className="flex items-center gap-1">
+        <Bell />
         <button
           type="button"
           className="min-h-11 min-w-11 rounded-md border border-line"
@@ -38,6 +41,7 @@ export default function Shell({ children }: { children: React.ReactNode }) {
         >
           Menu
         </button>
+        </span>
       </header>
 
       <nav
@@ -84,7 +88,12 @@ export default function Shell({ children }: { children: React.ReactNode }) {
         </div>
       </nav>
 
-      <main className="flex-1 px-4 py-6 md:px-8">{children}</main>
+      <main className="flex-1 px-4 py-6 md:px-8">
+        <div className="mb-2 hidden justify-end md:flex">
+          <Bell />
+        </div>
+        {children}
+      </main>
     </div>
   );
 }
