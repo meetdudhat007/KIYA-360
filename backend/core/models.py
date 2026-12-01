@@ -30,6 +30,21 @@ class Record(models.Model):
                 raise ValidationError({field: "A record cannot point at itself."})
 
 
+class StatusLog(models.Model):
+    """Every status move, for the record's history (core.lifecycle)."""
+
+    record_type = models.CharField(max_length=100)
+    record_id = models.BigIntegerField()
+    from_status = models.CharField(max_length=60)
+    to_status = models.CharField(max_length=60)
+    user = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, on_delete=models.SET_NULL, related_name="+")
+    at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["at", "id"]
+        indexes = [models.Index(fields=["record_type", "record_id"])]
+
+
 class NamingSeries(models.Model):
     """The last number handed out for each prefix, e.g. QTN-2026- -> 41."""
 

@@ -3,21 +3,32 @@
 import { useParams, useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useState } from "react";
 import { LinkSelect } from "@/components/link-select";
+import { newKey, TableEditor, type TableRow } from "@/components/table-editor";
 import { Button, Notice, PageHeader, Panel } from "@/components/ui";
 import { api, ApiError } from "@/lib/api";
 import { useMeta, type FieldMeta, type Row } from "@/lib/meta";
 import { labelOf } from "@/lib/resources";
 
-const HIDDEN = new Set(["id", "display", "created_at", "updated_at"]);
+const HIDDEN = new Set(["id", "display", "created_at", "updated_at", "status"]);
 const input =
   "block w-full min-h-10 rounded-md border border-line bg-surface px-3 py-2 text-sm placeholder:text-muted disabled:bg-background aria-invalid:border-danger";
 
-function Control({ name, field, row, disabled, errors }: { name: string; field: FieldMeta; row: Partial<Row>; disabled: boolean; errors?: string[] }) {
+type Action = { name: string; label: string };
+type Record_ = Partial<Row> & { allowed_next?: string[]; actions?: Action[]; can_write?: boolean; status?: string };
+
+function isTable(field: FieldMeta) {
+  return !!field.child?.children;
+}
+
+function Control({ name, field, row, disabled, errors }: { name: string; field: FieldMeta; row: Record_; disabled: boolean; errors?: string[] }) {
   const value = row[name];
   const describedBy = [field.help_text && `${name}-help`, errors?.length && `${name}-error`].filter(Boolean).join(" ") || undefined;
   const shared = { id: name, name, disabled, "aria-invalid": errors?.length ? true : undefined, "aria-describedby": describedBy, required: field.required };
+  // A field may narrow its choices for this record, e.g. a lead's Stage Detail.
+  const narrowed = row[`${name}_options`] as string[] | undefined;
+  const choices = narrowed ? field.choices?.filter((choice) => narrowed.includes(String(choice.value))) : field.choices;
 
-  if (field.read_only) return <p className="min-h-10 py-2 text-sm">{String(value ?? "") || "—"}</p>;
+  if (field.read_only) return <p className="min-h-10 py-2 text-sm">{String(row[`${name}_display`] ?? value ?? "") || "—"}</p>;
   if (field.related)
     return (
       <LinkSelect name={name} related={field.related} value={(value as number) ?? null} display={(row[`${name}_display`] as string) ?? null}
@@ -25,11 +36,11 @@ function Control({ name, field, row, disabled, errors }: { name: string; field: 
     );
   if (field.type === "boolean")
     return <input type="checkbox" {...shared} required={false} defaultChecked={!!value} className="size-5 accent-brand" />;
-  if (field.choices)
+  if (choices)
     return (
       <select {...shared} defaultValue={(value as string) ?? ""} className={input}>
         {!field.required && <option value="">—</option>}
-        {field.choices.map((choice) => (
+        {choices.map((choice) => (
           <option key={choice.value} value={choice.value}>{choice.display_name}</option>
         ))}
       </select>
@@ -50,55 +61,111 @@ function Control({ name, field, row, disabled, errors }: { name: string; field: 
   );
 }
 
-// Any record type's form: fields, sections and permissions come from the server.
+// The form's plain fields as JSON: empty means "none" for anything but text.
+function readForm(form: FormData, fields: Record<string, FieldMeta>) {
+  const body: Record<string, unknown> = {};
+  for (const [name, field] of Object.entries(fields)) {
+    if (field.read_only || isTable(field) || HIDDEN.has(name)) continue;
+    if (field.type === "boolean") body[name] = form.has(name);
+    else if (form.has(name)) {
+      const value = String(form.get(name) ?? "");
+      const text = ["string", "email", "url"].includes(field.type) || (field.choices && !field.required);
+      body[name] = value === "" && !text ? null : value;
+    }
+  }
+  return body;
+}
+
+// Any record type's form: fields, sections, rows, status and permissions
+// all come from the server.
 export default function RecordForm() {
   const { resource, id } = useParams<{ resource: string; id: string }>();
   const isNew = id === "new";
   const router = useRouter();
   const justSaved = useSearchParams().get("saved") === "1";
   const { meta, error: metaError } = useMeta(resource);
-  const [row, setRow] = useState<Partial<Row> | null>(isNew ? {} : null);
+  const [row, setRow] = useState<Record_ | null>(isNew ? {} : null);
+  const [tables, setTables] = useState<Record<string, TableRow[]>>({});
   const [version, setVersion] = useState(0);
   const [errors, setErrors] = useState<Record<string, string[]>>({});
   const [message, setMessage] = useState<{ tone: "danger" | "success"; text: string } | null>(justSaved ? { tone: "success", text: "Saved." } : null);
   const [busy, setBusy] = useState(false);
 
+  function load(record: Record_) {
+    setRow(record);
+    setTables(
+      Object.fromEntries(
+        Object.entries(record)
+          .filter(([, value]) => Array.isArray(value) && value.every((item) => item && typeof item === "object"))
+          .map(([key, value]) => [key, (value as Record<string, unknown>[]).map((item) => ({ ...item, _key: newKey() }))]),
+      ),
+    );
+    setVersion((current) => current + 1);
+  }
+
   useEffect(() => {
-    if (!isNew) api<Row>(`${resource}/${id}`).then(setRow).catch(() => setMessage({ tone: "danger", text: "This record could not be loaded." }));
+    if (!isNew) api<Record_>(`${resource}/${id}`).then(load).catch(() => setMessage({ tone: "danger", text: "This record could not be loaded." }));
   }, [resource, id, isNew]);
 
   if (metaError) return <Notice>{metaError}</Notice>;
   if (!meta || !row) return message ? <Notice>{message.text}</Notice> : <p className="text-muted" role="status">Loading…</p>;
 
+  const canWrite = isNew ? meta.can_write : (row.can_write ?? meta.can_write);
   // A new record starts from the model's defaults, such as Is active ticked.
-  const values: Partial<Row> = isNew
-    ? { ...Object.fromEntries(Object.entries(meta.fields).filter(([, field]) => field.default !== undefined).map(([name, field]) => [name, field.default])), ...row }
+  const values: Record_ = isNew
+    ? { ...Object.fromEntries(Object.entries(meta.fields).filter(([, field]) => field.default !== undefined).map(([name, field]) => [name, field.default])), ...meta.new_options, ...row }
     : row;
   const names = Object.keys(meta.fields).filter((name) => !HIDDEN.has(name) && !(isNew && meta.fields[name].read_only));
-  const sections = meta.fieldsets ?? [{ title: "", fields: names }];
+  const sections = meta.fieldsets ?? [
+    { title: "", fields: names.filter((name) => !isTable(meta.fields[name])) },
+    ...names.filter((name) => isTable(meta.fields[name])).map((name) => ({ title: meta.fields[name].label, fields: [name] })),
+  ];
 
   async function save(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const form = new FormData(event.currentTarget);
-    for (const [name, field] of Object.entries(meta!.fields)) {
-      if (field.read_only) continue;
-      if (field.type === "boolean") form.set(name, form.has(name) ? "true" : "false");
-      const file = form.get(name);
-      if (file instanceof File && file.size === 0) form.delete(name);
+    const hasFile = [...form.values()].some((value) => value instanceof File && value.size > 0);
+    let body: FormData | Record<string, unknown>;
+    if (hasFile) {
+      for (const [name, field] of Object.entries(meta!.fields)) {
+        if (field.type === "boolean" && !field.read_only) form.set(name, form.has(name) ? "true" : "false");
+        const file = form.get(name);
+        if (file instanceof File && file.size === 0) form.delete(name);
+      }
+      body = form;
+    } else {
+      body = readForm(form, meta!.fields);
+      for (const [name, rows] of Object.entries(tables)) {
+        if (meta!.fields[name] && !meta!.fields[name].read_only) body[name] = rows.map(({ _key, ...rest }) => (void _key, rest));
+      }
     }
     setBusy(true);
     setMessage(null);
     setErrors({});
     try {
-      const saved = await api<Row>(isNew ? resource : `${resource}/${id}`, { method: isNew ? "POST" : "PATCH", body: form });
+      const saved = await api<Record_>(isNew ? resource : `${resource}/${id}`, { method: isNew ? "POST" : "PATCH", body });
       if (isNew) return router.replace(`/${resource}/${saved.id}?saved=1`);
-      setRow(saved);
-      setVersion(version + 1);
+      load(saved);
       setMessage({ tone: "success", text: "Saved." });
     } catch (failure) {
       if (!(failure instanceof ApiError)) throw failure;
       setErrors(failure.fields);
       setMessage({ tone: "danger", text: failure.message });
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function post(path: string, body: Record<string, unknown> = {}) {
+    setBusy(true);
+    setMessage(null);
+    try {
+      const result = await api<Record_ & { redirect?: string }>(`${resource}/${id}/${path}`, { method: "POST", body });
+      if (result.redirect) return router.push(result.redirect);
+      load(result);
+      setMessage({ tone: "success", text: "Done." });
+    } catch (failure) {
+      setMessage({ tone: "danger", text: failure instanceof ApiError ? Object.values(failure.fields)[0]?.[0] ?? failure.message : "Could not do that." });
     } finally {
       setBusy(false);
     }
@@ -114,29 +181,58 @@ export default function RecordForm() {
     }
   }
 
-  const title = isNew ? `New ${(labelOf(resource) ?? meta.title).replace(/s$/, "")}` : String(row.display ?? "");
+  const title = isNew ? `New ${(labelOf(resource) ?? meta.title).replace(/s$/, "").replace(/^My /, "")}` : String(row.display ?? "");
 
   return (
-    <form key={version} onSubmit={save} className="max-w-4xl space-y-5" noValidate>
+    <form key={version} onSubmit={save} className="max-w-5xl space-y-5" noValidate>
       <PageHeader title={title}>
-        {meta.can_write && !isNew && (
-          <Button type="button" variant="secondary" onClick={remove}>Delete</Button>
-        )}
-        {meta.can_write && <Button type="submit" disabled={busy}>{busy ? "Saving…" : "Save"}</Button>}
+        {canWrite && !isNew && <Button type="button" variant="secondary" onClick={remove}>Delete</Button>}
+        {canWrite && <Button type="submit" disabled={busy}>{busy ? "Saving…" : "Save"}</Button>}
       </PageHeader>
       {message && <Notice tone={message.tone}>{message.text}</Notice>}
+
+      {meta.has_status && !isNew && (
+        <Panel>
+          <div className="flex flex-wrap items-center gap-3">
+            <span className="text-sm text-muted">Status</span>
+            <span className="rounded-full bg-brand/10 px-3 py-1 text-sm font-medium text-brand">{row.status}</span>
+            {canWrite && !!row.allowed_next?.length && (
+              <>
+                <span className="text-sm text-muted">Move to</span>
+                {row.allowed_next.map((to) => (
+                  <Button key={to} type="button" variant="secondary" disabled={busy} onClick={() => post("transition", { to })}>{to}</Button>
+                ))}
+              </>
+            )}
+            {row.actions?.map((action) => (
+              <Button key={action.name} type="button" disabled={busy} onClick={() => post(action.name)}>{action.label}</Button>
+            ))}
+          </div>
+        </Panel>
+      )}
+
       {sections.map((section) => (
         <Panel key={section.title || "fields"} title={section.title || undefined}>
-          <fieldset disabled={!meta.can_write} className="grid gap-4 sm:grid-cols-2">
+          <fieldset disabled={!canWrite} className="grid gap-4 sm:grid-cols-2">
             {section.fields.filter((name) => names.includes(name)).map((name) => {
               const field = meta.fields[name];
+              if (isTable(field))
+                return (
+                  <div key={name} className="sm:col-span-2">
+                    <TableEditor name={name} label={field.label} columns={field.child!.children!} rows={tables[name] ?? []}
+                      onChange={(rows) => setTables({ ...tables, [name]: rows })} disabled={!canWrite} errors={errors[name]} />
+                    {Array.isArray(errors[name]) && typeof errors[name][0] === "string" && (
+                      <p className="mt-1 text-xs text-danger">{errors[name][0]}</p>
+                    )}
+                  </div>
+                );
               return (
                 <div key={name} className={field.multiline ? "sm:col-span-2" : ""}>
                   <label htmlFor={name} className="mb-1 block text-sm font-medium">
                     {field.label}
                     {field.required && !field.read_only && <span className="text-danger"> *</span>}
                   </label>
-                  <Control name={name} field={field} row={values} disabled={!meta.can_write} errors={errors[name]} />
+                  <Control name={name} field={field} row={values} disabled={!canWrite} errors={errors[name]} />
                   {field.help_text && <p id={`${name}-help`} className="mt-1 text-xs text-muted">{field.help_text}</p>}
                   {errors[name]?.map((error) => (
                     <p key={error} id={`${name}-error`} className="mt-1 text-xs text-danger">{error}</p>

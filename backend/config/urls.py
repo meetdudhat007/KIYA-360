@@ -6,6 +6,7 @@ from rest_framework.routers import DefaultRouter
 
 from accounts.views import Users
 from core.views import CompanyViewSet
+from crm.views import ROUTES as CRM
 from masters.views import ROUTES as MASTERS
 
 # Every record type's API lives under /api/<route>. The generic screens
@@ -14,7 +15,7 @@ from masters.views import ROUTES as MASTERS
 router = DefaultRouter(trailing_slash=False)
 router.register("users", Users)
 router.register("companies", CompanyViewSet)
-for route, viewset in MASTERS.items():
+for route, viewset in {**MASTERS, **CRM}.items():
     router.register(route, viewset)
 
 

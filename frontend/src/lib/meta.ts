@@ -17,6 +17,7 @@ export type FieldMeta = {
   related?: string;
   multiline?: boolean;
   default?: string | number | boolean;
+  child?: { children?: Record<string, FieldMeta> };
 };
 
 export type Meta = {
@@ -26,6 +27,8 @@ export type Meta = {
   list_display: string[];
   fieldsets: { title: string; fields: string[] }[] | null;
   searchable: boolean;
+  has_status: boolean;
+  new_options: Record<string, string[]>;
 };
 
 export type Row = Record<string, unknown> & { id: number; display: string };

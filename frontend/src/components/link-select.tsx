@@ -9,6 +9,8 @@ import type { Row } from "@/lib/meta";
 
 type Props = {
   name: string;
+  label?: string;
+  onChange?: (id: number | null, text: string) => void;
   related: string;
   value: number | null;
   display: string | null;
@@ -18,7 +20,7 @@ type Props = {
   describedBy?: string;
 };
 
-export function LinkSelect({ name, related, value, display, disabled, required, invalid, describedBy }: Props) {
+export function LinkSelect({ name, label, onChange, related, value, display, disabled, required, invalid, describedBy }: Props) {
   const [chosen, setChosen] = useState<{ id: number | null; text: string }>({ id: value, text: display ?? "" });
   const [query, setQuery] = useState(display ?? "");
   const [options, setOptions] = useState<Row[]>([]);
@@ -44,6 +46,7 @@ export function LinkSelect({ name, related, value, display, disabled, required, 
     setChosen(row ? { id: row.id, text: row.display } : { id: null, text: "" });
     setQuery(row ? row.display : "");
     setOpen(false);
+    onChange?.(row ? row.id : null, row ? row.display : "");
   }
 
   function onKey(event: React.KeyboardEvent<HTMLInputElement>) {
@@ -75,9 +78,10 @@ export function LinkSelect({ name, related, value, display, disabled, required, 
         }
       }}
     >
-      <input type="hidden" name={name} value={chosen.id ?? ""} />
+      {!onChange && <input type="hidden" name={name} value={chosen.id ?? ""} />}
       <input
-        id={name}
+        id={label ? undefined : name}
+        aria-label={label}
         role="combobox"
         aria-expanded={open}
         aria-controls={listId}

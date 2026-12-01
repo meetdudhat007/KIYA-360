@@ -7,6 +7,18 @@ export type NavGroup = { title: string; items: NavItem[] };
 
 export const NAV: NavGroup[] = [
   {
+    title: "CRM",
+    items: [
+      { route: "leads", label: "Leads" },
+      { route: "tasks", label: "My Tasks" },
+      { route: "opportunities", label: "Opportunities" },
+      { route: "customers", label: "Customers" },
+      { route: "contacts", label: "Contacts" },
+      { route: "customer-groups", label: "Customer Groups" },
+      { route: "territories", label: "Territories" },
+    ],
+  },
+  {
     title: "Setup",
     items: [
       { route: "companies", label: "Company" },
