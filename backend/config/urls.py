@@ -6,9 +6,11 @@ from rest_framework.routers import DefaultRouter
 
 from accounts.views import Users
 from core.activity import Activity, Bell
+from core.reports import Report
 from core.views import CompanyViewSet
 from crm.views import ROUTES as CRM
 from masters.views import ROUTES as MASTERS
+from stock.views import ROUTES as STOCK
 
 # Every record type's API lives under /api/<route>. The generic screens
 # find a link field's target through route_of(), so a route is declared
@@ -16,7 +18,7 @@ from masters.views import ROUTES as MASTERS
 router = DefaultRouter(trailing_slash=False)
 router.register("users", Users)
 router.register("companies", CompanyViewSet)
-for route, viewset in {**MASTERS, **CRM}.items():
+for route, viewset in {**MASTERS, **CRM, **STOCK}.items():
     router.register(route, viewset)
 
 
@@ -32,6 +34,7 @@ urlpatterns = [
     path("api/auth/", include("accounts.urls")),
     path("api/activity", Activity.as_view()),
     path("api/bell", Bell.as_view()),
+    path("api/reports/<slug:name>", Report.as_view()),
     path("api/", include(router.urls)),
 ]
 

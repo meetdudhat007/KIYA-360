@@ -16,7 +16,14 @@ const input =
   "block w-full min-h-10 rounded-md border border-line bg-surface px-3 py-2 text-sm placeholder:text-muted disabled:bg-background aria-invalid:border-danger";
 
 type Action = { name: string; label: string };
-type Record_ = Partial<Row> & { allowed_next?: string[]; actions?: Action[]; can_write?: boolean; status?: string };
+type Record_ = Partial<Row> & {
+  allowed_next?: string[];
+  actions?: Action[];
+  can_write?: boolean;
+  status?: string;
+  warnings?: string[];
+  info_panels?: { title: string; lines: string[] }[];
+};
 
 function isTable(field: FieldMeta) {
   return !!field.child?.children;
@@ -205,6 +212,18 @@ export default function RecordForm() {
         {canWrite && <Button type="submit" disabled={busy}>{busy ? "Saving…" : "Save"}</Button>}
       </PageHeader>
       {message && <Notice tone={message.tone}>{message.text}</Notice>}
+      {!!row.warnings?.length && (
+        <div role="status" className="rounded-md border border-amber-500 px-3 py-2 text-sm text-amber-700 dark:text-amber-400">
+          {row.warnings.map((warning) => <p key={warning}>Note: {warning}</p>)}
+        </div>
+      )}
+      {row.info_panels?.map((panel) => (
+        <Panel key={panel.title} title={panel.title}>
+          <ul className="list-disc space-y-1 pl-5 text-sm">
+            {panel.lines.map((line) => <li key={line}>{line}</li>)}
+          </ul>
+        </Panel>
+      ))}
 
       {meta.has_status && !isNew && (
         <Panel>

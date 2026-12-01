@@ -52,6 +52,7 @@ INSTALLED_APPS = [
     "core",
     "masters",
     "crm",
+    "stock",
 ]
 
 MIDDLEWARE = [

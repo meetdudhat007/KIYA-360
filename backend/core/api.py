@@ -98,6 +98,10 @@ class RecordSerializer(serializers.ModelSerializer):
         if user is not None and view is not None and not isinstance(self.parent, serializers.ListSerializer) and self.parent is None:
             data["can_write"] = view.can_write(instance)
             data["actions"] = view.available_actions(instance)
+            # Read-only facts beside the form (Where Used) and things the
+            # person should know before going on (a build below safety stock).
+            data["info_panels"] = instance.info_panels() if hasattr(instance, "info_panels") else []
+            data["warnings"] = instance.warnings() if hasattr(instance, "warnings") else []
         return data
 
     def validate(self, attrs):
@@ -183,10 +187,12 @@ def serializer_for(model_class):
             {"Meta": type("Meta", (), {"model": child_model, "exclude": exclude})},
         )
         declared[table] = child(many=True, required=False)
+    own = {field.name for field in model_class._meta.get_fields()}
+    exclude = [name for name in ("created_by", "updated_by") if name in own]
     return type(
         f"{model_class.__name__}Serializer",
         (RecordSerializer,),
-        {**declared, "Meta": type("Meta", (RecordSerializer.Meta,), {"model": model_class})},
+        {**declared, "Meta": type("Meta", (), {"model": model_class, "exclude": exclude})},
     )
 
 
@@ -288,6 +294,14 @@ class RecordViewSet(viewsets.ModelViewSet):
 
     def perform_update(self, serializer):
         serializer.save(updated_by=self.request.user)
+
+    def perform_destroy(self, instance):
+        if hasattr(instance, "can_delete") and not instance.can_delete():
+            raise exceptions.ValidationError({"non_field_errors": ["This record has been posted; cancel it instead of deleting it."]})
+        try:
+            instance.delete()
+        except models.ProtectedError:
+            raise exceptions.ValidationError({"non_field_errors": ["Other records use this one, so it cannot be deleted."]})
 
     @action(detail=True, methods=["post"])
     def transition(self, request, pk=None):
