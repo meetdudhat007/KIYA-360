@@ -1,0 +1,90 @@
+<!doctype html>
+{% comment %}
+  The quotation as a commercial proposal (DEC-062), modelled on the client's
+  own: company header, red section bands, introduction, subject, lines with
+  delivery dates, terms, and the quotation's maker signing.
+{% endcomment %}
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>{{ doc.code }}</title>
+<style>
+  @page { size: A4; margin: 12mm; }
+  body { margin: 0; font-family: Cambria, Georgia, "Times New Roman", serif; color: #000; font-size: 9pt; }
+  table { width: 100%; border-collapse: collapse; }
+  td, th { padding: 4px 6px; vertical-align: top; }
+  .head { border-bottom: 2px solid #000; padding-bottom: 3px; }
+  .head td { padding: 0; }
+  .name { color: #e8112d; font-weight: bold; font-size: 11pt; }
+  .small { font-size: 8pt; line-height: 1.35; }
+  .head img { max-width: 150pt; max-height: 40pt; }
+  .band { background: #e8112d; color: #fff; text-align: center; font-weight: bold; font-size: 11pt; padding: 5px; margin: 12px 0 6px;
+          -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  p { margin: 0 0 6px; text-align: justify; }
+  .lines th { background: #f6c3cc; font-weight: bold; text-align: center; vertical-align: middle; border: 1px solid #555;
+              -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  .lines td { border: 1px solid #555; text-align: center; vertical-align: middle; }
+  .lines td.desc { text-align: left; vertical-align: top; }
+  .lines tr.total td { background: #b3b0b0; font-weight: bold; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  .lines tr { page-break-inside: avoid; }
+  ul { margin: 2px 0 0; padding-left: 28px; list-style: none; }
+  ul li:before { content: "\27A2"; margin-left: -16px; margin-right: 6px; }
+  ul.terms { padding-left: 34px; } ul.terms li { margin-bottom: 4px; }
+  ul.terms li:before { content: "\2756"; margin-left: -18px; margin-right: 8px; }
+  .foot { text-align: right; font-size: 8.5pt; line-height: 1.35; margin-top: 24px; }
+  .noprint { margin: 8px 0; text-align: right; } @media print { .noprint { display: none; } }
+</style>
+</head>
+<body>
+<div class="noprint"><button onclick="window.print()">Print or save as PDF</button></div>
+<div class="head">
+  <table><tr>
+    <td><div class="name">{{ seller.name }}</div>
+      <div class="small">{{ seller.address|linebreaksbr }}{% if seller.gstin %}<br><b>GST:</b> {{ seller.gstin }}{% endif %}</div></td>
+    <td style="text-align:right;width:40%">{% if seller.logo %}<img src="{{ seller.logo }}" alt="">{% endif %}</td>
+  </tr></table>
+</div>
+
+<div class="band">QUOTATION</div>
+<table><tr>
+  <td style="padding-left:0">To,<br><b>{{ customer.customer_name }}</b><br><br>
+    {% if contact %}<b>{{ contact.contact_name }}</b><br><br>{% endif %}
+    {% if customer.address %}{{ customer.address|linebreaksbr }}<br>{% endif %}
+    <b>Email:</b> {{ contact.email|default:customer.email }}<br>
+    <b>Mobile:</b> {{ contact.phone|default:customer.phone }}</td>
+  <td style="text-align:right;vertical-align:middle;width:40%"><b>Quotation No.:</b> {{ doc.code }}<br><b>Date:</b> {{ dated }}</td>
+</tr></table>
+
+{% if intro %}<div class="band">{{ intro_title }}</div>{% for para in intro %}<p>{{ para }}</p>{% endfor %}{% endif %}
+
+<div class="band">COMMERCIAL PROPOSAL</div>
+{% if doc.subject %}<p style="margin:8px 10px 12px"><b><u>Subject:</u> {{ doc.subject }}</b></p>{% endif %}
+<table class="lines">
+  <thead><tr><th style="width:8%">Sr. No.</th><th>Description</th><th style="width:7%">Qty</th><th style="width:12%">Delivery Date</th>
+    <th style="width:14%">Price / Unit</th><th style="width:15%">Total</th></tr></thead>
+  <tbody>
+    {% for line in lines %}
+    <tr><td>{{ line.index }}</td>
+      <td class="desc"><b>{{ line.name }}</b>{% if line.points %}<ul>{% for point in line.points %}<li>{{ point }}</li>{% endfor %}</ul>{% endif %}</td>
+      <td>{{ line.qty }}</td><td>{{ line.delivery }}</td><td>{{ line.rate }}</td><td>{{ line.amount }}</td></tr>
+    {% endfor %}
+    <tr class="total"><td colspan="5" style="text-align:right">Amount</td><td>{{ net }}</td></tr>
+    {% if taxes %}
+      {% for tax in taxes %}<tr><td colspan="5" style="text-align:right">{{ tax.component }} @ {{ tax.rate }}%</td><td>{{ tax.amount }}</td></tr>{% endfor %}
+      <tr class="total"><td colspan="5" style="text-align:right">Total</td><td>{{ grand }}</td></tr>
+    {% endif %}
+  </tbody>
+</table>
+
+{% if terms %}
+<div class="band">TERMS &amp; CONDITIONS</div>
+<ul class="terms">{% for term in terms %}<li>{% if term.label %}<b>{{ term.label }}:</b>{{ term.rest }}{% else %}{{ term.rest }}{% endif %}</li>{% endfor %}</ul>
+{% endif %}
+
+<div style="margin-top:22px;page-break-inside:avoid"><b>For,</b><br>
+  {% if seller.logo %}<img src="{{ seller.logo }}" style="max-width:90pt;max-height:24pt;margin:4px 0" alt=""><br>{% else %}<b>{{ seller.name }}</b><br>{% endif %}
+  <b>{{ signer.name }}</b><br>{{ signer.phone }}</div>
+
+<div class="foot"><b>{{ customer.customer_name }}</b><br><b>Ref No.:</b> {{ doc.code }}<br>Date: {{ dated }}</div>
+</body>
+</html>

@@ -10,6 +10,7 @@ from importlib import import_module
 #: "module.function" names, each called with no arguments every minute.
 EVERY_MINUTE = [
     "crm.reminders.send_reminders",
+    "sales.jobs.mark_overdue",
 ]
 
 

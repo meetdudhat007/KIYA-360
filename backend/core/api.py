@@ -21,6 +21,7 @@ from functools import cache
 from django.core.exceptions import PermissionDenied as ModelPermissionDenied
 from django.core.exceptions import ValidationError as ModelValidationError
 from django.db import models, transaction
+from django.http import HttpResponse
 from rest_framework import exceptions, filters, permissions, serializers, viewsets
 from rest_framework.decorators import action
 from rest_framework.metadata import SimpleMetadata
@@ -235,6 +236,7 @@ class KnitMetadata(SimpleMetadata):
             related_lists=list(getattr(view, "related_lists", ())),
             record_type=model._meta.label_lower,
             has_status=issubclass(model, lifecycle.StatusRecord),
+            printable=getattr(view, "printer", None) is not None,
             # Choices a new record narrows to, e.g. no Stage Detail at New Lead.
             new_options={f"{name}_options": options for name, options in model().field_options().items()}
             if hasattr(model, "field_options") else {},
@@ -311,6 +313,22 @@ class RecordViewSet(viewsets.ModelViewSet):
             instance.delete()
         except models.ProtectedError:
             raise exceptions.ValidationError({"non_field_errors": ["Other records use this one, so it cannot be deleted."]})
+
+    #: A function from a record to its printed HTML (sales.printing), if any.
+    printer = None
+
+    @action(detail=True, methods=["get"], url_path="print")
+    def print_document(self, request, pk=None):
+        if self.printer is None:
+            raise exceptions.NotFound("This record has no printed form.")
+        return HttpResponse(self.printer(self.get_object()), content_type="text/html; charset=utf-8")
+
+    def act(self, make, *args):
+        """Run a document action, turning a refused rule into a 400."""
+        try:
+            return make(self.get_object(), *args, self.request.user)
+        except (ModelValidationError, ModelPermissionDenied) as error:
+            raise as_api_error(error)
 
     @action(detail=True, methods=["post"])
     def transition(self, request, pk=None):

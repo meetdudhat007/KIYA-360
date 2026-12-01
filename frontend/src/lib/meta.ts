@@ -29,6 +29,7 @@ export type Meta = {
   searchable: boolean;
   has_status: boolean;
   new_options: Record<string, string[]>;
+  printable: boolean;
   list_filters: string[];
   related_lists: { title: string; route: string; field: string; columns: string[]; toggle?: string }[];
   record_type: string;

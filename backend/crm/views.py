@@ -92,6 +92,25 @@ class TaskViewSet(RecordViewSet):
         serializer.save(updated_by=self.request.user, **({"reminder_sent": False} if moved else {}))
 
 
+class OpportunityViewSet(RecordViewSet):
+    """FR-CRM-002. Becomes a quotation carrying its lines and value (D)."""
+
+    queryset = m.Opportunity.objects.select_related("customer").prefetch_related("items")
+    title = "Opportunity"
+    list_display = ["code", "title", "customer", "status", "estimated_deal_value", "expected_closing_date"]
+    search_fields = ["code", "title", "customer__customer_name"]
+    ordering_fields = "__all__"
+    list_filters = ["status"]
+    record_actions = [("make-quotation", "Make quotation", lambda o: o.status in ("Open", "In Negotiation", "Proposal Sent"))]
+
+    @action(detail=True, methods=["post"], url_path="make-quotation")
+    def make_quotation(self, request, pk=None):
+        from sales.flow import quotation_from_opportunity
+
+        quotation = self.act(quotation_from_opportunity)
+        return Response({"id": quotation.pk, "redirect": f"/quotations/{quotation.pk}"})
+
+
 ROUTES = {
     "leads": LeadViewSet,
     "tasks": TaskViewSet,
@@ -105,11 +124,7 @@ ROUTES = {
     ),
     "customer-groups": viewset(m.CustomerGroup, "Customer Group", ["customer_group_name", "parent", "is_group"], ["customer_group_name"]),
     "territories": viewset(m.Territory, "Territory", ["territory_name", "parent", "is_group"], ["territory_name"]),
-    "opportunities": viewset(
-        m.Opportunity, "Opportunity", ["code", "title", "customer", "status", "estimated_deal_value", "expected_closing_date"],
-        ["code", "title", "customer__customer_name"],
-        queryset=m.Opportunity.objects.select_related("customer").prefetch_related("items"),
-    ),
+    "opportunities": OpportunityViewSet,
 }
 
 # Built once here so a mistake in a child table shows at start-up.

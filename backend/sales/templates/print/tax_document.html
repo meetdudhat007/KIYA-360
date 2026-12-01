@@ -1,0 +1,124 @@
+<!doctype html>
+{% comment %}
+  The GST tax-invoice layout (DEC-061), for the sales invoice and the sales
+  order: modelled on the invoice the client already sends. Every figure is
+  worked out in sales/printing.py; this only lays them out.
+{% endcomment %}
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>{{ doc.code }}</title>
+<style>
+  @page { size: A4; margin: 8mm; }
+  body { margin: 0; font-family: Georgia, "Times New Roman", serif; font-size: 8.5pt; color: #000; }
+  table { width: 100%; border-collapse: collapse; }
+  td, th { padding: 2px 4px; vertical-align: top; font-weight: normal; }
+  .box > td, .box > th { border: 1px solid #000; }
+  .flush { padding: 0; }
+  .h { font-weight: bold; font-size: 9.5pt; }
+  .n { font-weight: bold; font-size: 10pt; }
+  .s { font-size: 8pt; line-height: 1.45; }
+  .kv td { padding: 1px 0; border: 0; }
+  .title { background: #e8112d; color: #fff; font-size: 14pt; font-weight: bold; padding: 3px 16px; display: inline-block;
+           -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  .logo { max-width: 120pt; max-height: 37pt; }
+  .lines > thead > tr > th { font-weight: bold; text-align: center; vertical-align: middle; }
+  .lines > tbody > tr > td { border-left: 1px solid #000; border-right: 1px solid #000; }
+  .lines > tbody > tr.box > td { border: 1px solid #000; }
+  .c { text-align: center; } .r { text-align: right; }
+  .row td { padding-top: 4px; padding-bottom: 4px; }
+  .extra { font-style: italic; font-weight: bold; text-align: right; }
+  .grand { background: #ccc; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  thead { display: table-header-group; } tr { page-break-inside: avoid; }
+  .noprint { margin: 8px 0; text-align: right; } @media print { .noprint { display: none; } }
+</style>
+</head>
+<body>
+<div class="noprint"><button onclick="window.print()">Print or save as PDF</button></div>
+<table class="lines">
+  <thead>
+    <tr class="box"><th colspan="9" class="flush">
+      <table>
+        <tr>
+          <td style="width:30%;text-align:left">{% if seller.logo %}<img src="{{ seller.logo }}" class="logo" alt="">{% endif %}</td>
+          <td class="c"><span class="title">{{ heading }}</span></td>
+          <td class="r" style="width:30%">{{ copy_label }}</td>
+        </tr>
+      </table>
+      <table style="text-align:left">
+        <tr class="box">
+          <td style="width:54%">
+            <div class="n">{{ seller.name }}</div>
+            <div class="s">{{ seller.address|linebreaksbr }}<br>PH: {{ seller.phone }}<br>{{ seller.email }}<br>
+              GSTIN No.: {{ seller.gstin }}<br>State: {{ seller.state }}, Code - {{ seller.state_code }}</div>
+          </td>
+          <td class="flush">
+            <table>{% for pair in facts %}<tr class="box">{% for label, value in pair %}
+              <td style="width:50%;{% if forloop.first %}border-left:0{% else %}border-right:0{% endif %};{% if forloop.parentloop.first %}border-top:0{% endif %};{% if forloop.parentloop.last %}border-bottom:0{% endif %}">
+                <div>{{ label }}</div><b>{{ value|default:"&nbsp;" }}</b></td>{% endfor %}</tr>{% endfor %}</table>
+          </td>
+        </tr>
+        <tr class="box">
+          <td>{% include "print/_party.html" with party=ship_to %}</td>
+          <td class="flush">
+            <table>{% for pair in references %}<tr class="box">{% for label, value in pair %}
+              <td style="width:50%;{% if forloop.first %}border-left:0{% else %}border-right:0{% endif %};{% if forloop.parentloop.first %}border-top:0{% endif %};{% if forloop.parentloop.last %}border-bottom:0{% endif %}">
+                <div>{{ label }}</div><b>{{ value|default:"&nbsp;" }}</b></td>{% endfor %}</tr>{% endfor %}</table>
+          </td>
+        </tr>
+        <tr class="box">
+          <td>{% include "print/_party.html" with party=bill_to %}</td>
+          <td><b><u>{{ box_label }}</u></b><br>{{ box_text|linebreaksbr }}</td>
+        </tr>
+      </table>
+    </th></tr>
+    <tr class="box">
+      <th style="width:4%">Sr. No.</th><th style="width:36%">Description of Goods</th><th style="width:10%">HSN/SAC</th>
+      <th style="width:6%">GST Rate</th><th style="width:6%">Qty</th><th style="width:6%">Unit</th>
+      <th style="width:11%">Unit Price (INR)</th><th style="width:6%">Disc %</th><th style="width:15%">Amount</th>
+    </tr>
+  </thead>
+  <tbody>
+    {% for line in lines %}
+    <tr class="row">
+      <td class="c"><b>{{ line.index }}</b></td>
+      <td>{{ line.name }}{% for point in line.points %}<div class="s"><b>{{ point }}</b></div>{% endfor %}</td>
+      <td class="c">{{ line.hsn }}</td><td class="c">{{ line.gst }}</td><td class="c">{{ line.qty }}</td>
+      <td class="c">{{ line.unit }}</td><td class="r">{{ line.rate }}</td><td class="c">{{ line.discount }}</td>
+      <td class="r"><b>{{ line.amount }}</b></td>
+    </tr>
+    {% endfor %}
+    <tr><td></td><td style="height:{{ filler }}px"></td><td></td><td></td><td></td><td></td><td></td><td></td><td></td></tr>
+    {% for tax in taxes %}
+    <tr><td></td><td class="extra">{{ tax.component }}</td><td></td><td></td><td></td><td></td><td></td><td></td><td class="r"><b>{{ tax.amount }}</b></td></tr>
+    {% endfor %}
+    <tr><td></td><td class="extra">Round Off</td><td></td><td></td><td></td><td></td><td></td><td></td><td class="r"><b>{{ round_off }}</b></td></tr>
+    <tr class="box"><td></td><td class="r" style="font-size:10pt">Total</td><td></td><td></td><td></td><td></td><td></td><td></td>
+      <td class="r grand" style="font-size:10pt"><b>&#8377; {{ grand }}</b></td></tr>
+  </tbody>
+</table>
+<table><tr class="box"><td style="border-top:0">Amount Chargeable (In Words) <span style="float:right"><i>E. &amp; O.E.</i></span><br><b>{{ grand_words }}</b></td></tr></table>
+<table>
+  <tr class="box">
+    <td class="r" rowspan="2" style="width:30%;border-top:0;vertical-align:middle">Taxable Value</td>
+    {% for tax in taxes %}<td class="c" colspan="2" style="border-top:0">{{ tax.component }}</td>{% endfor %}
+    <td class="c" rowspan="2" style="width:16%;border-top:0">Total<br>Tax Amount</td>
+  </tr>
+  <tr class="box">{% for tax in taxes %}<td class="c">Rate</td><td class="c">Amount</td>{% endfor %}</tr>
+  <tr class="box"><td class="r">{{ net }}</td>{% for tax in taxes %}<td class="c">{{ tax.rate }}</td><td class="r">{{ tax.amount }}</td>{% endfor %}<td class="r">{{ tax_total }}</td></tr>
+</table>
+<table>
+  <tr class="box"><td colspan="2" style="border-top:0">Tax Amount (In Words) : <b>{{ tax_words }}</b></td></tr>
+  <tr class="box">
+    <td style="width:50%;border-right:0;border-bottom:0"><br><br>Company's PAN : <b>{{ seller.pan }}</b></td>
+    <td style="border-left:0;border-bottom:0">Company's Bank Details<br>Bank Name : <b>{{ seller.bank.name }}</b><br>
+      A/c No. : <b>{{ seller.bank.account }}</b><br>Branch &amp; IFS Code : <b>{{ seller.bank.branch }}</b></td>
+  </tr>
+  <tr class="box">
+    <td style="border-top:0">{% if declaration %}<u>Declaration</u><br>{{ declaration }}{% endif %}</td>
+    <td class="r"><b>for, {{ seller.name }}</b><br><br><br>Authorised Signatory</td>
+  </tr>
+</table>
+<div class="c" style="margin-top:3px;font-size:8pt">{{ footer }}</div>
+</body>
+</html>

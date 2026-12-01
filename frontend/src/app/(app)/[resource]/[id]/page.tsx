@@ -209,6 +209,12 @@ export default function RecordForm() {
   return (
     <form key={version} onSubmit={save} className="max-w-5xl space-y-5" noValidate>
       <PageHeader title={title}>
+        {meta.printable && !isNew && (
+          <a href={`/api/${resource}/${id}/print`} target="_blank" rel="noopener"
+            className="inline-flex min-h-10 items-center rounded-md border border-line bg-surface px-4 text-sm font-medium hover:bg-background">
+            Print
+          </a>
+        )}
         {canWrite && !isNew && <Button type="button" variant="secondary" onClick={remove}>Delete</Button>}
         {canWrite && <Button type="submit" disabled={busy}>{busy ? "Saving…" : "Save"}</Button>}
       </PageHeader>

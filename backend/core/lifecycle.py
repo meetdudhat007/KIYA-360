@@ -46,7 +46,10 @@ def transition(record, target, user):
     if target not in record.lifecycle.states:
         raise ValidationError({"status": f"'{target}' is not a status of this record."})
     old = record.status
-    if target not in record.lifecycle.allowed_next(old):
+    # A person may make only the moves the record offers; the system (user
+    # None) may make any move the lifecycle allows, such as Paid.
+    allowed = record.allowed_next() if user is not None else record.lifecycle.allowed_next(old)
+    if target not in allowed:
         raise ValidationError({"status": f"A record at '{old}' cannot move to '{target}'."})
     if user is not None and hasattr(record, "user_can_write") and not record.user_can_write(user):
         raise PermissionDenied("You may read this record but not change it.")

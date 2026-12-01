@@ -19,6 +19,18 @@ export const NAV: NavGroup[] = [
     ],
   },
   {
+    title: "Sales",
+    items: [
+      { route: "enquiries", label: "Enquiries" },
+      { route: "quotations", label: "Quotations" },
+      { route: "sales-orders", label: "Sales Orders" },
+      { route: "delivery-notes", label: "Delivery Notes" },
+      { route: "sales-invoices", label: "Sales Invoices" },
+      { route: "credit-notes", label: "Credit Notes" },
+      { route: "payments", label: "Payments" },
+    ],
+  },
+  {
     title: "Stock",
     items: [
       { route: "items", label: "Items" },
