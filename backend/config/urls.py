@@ -10,6 +10,7 @@ from core.reports import Report
 from core.views import CompanyViewSet
 from crm.views import ROUTES as CRM
 from finance.views import ROUTES as FINANCE
+from buying.views import ROUTES as BUYING
 from masters.views import ROUTES as MASTERS
 from sales.views import ROUTES as SALES
 from stock.views import ROUTES as STOCK
@@ -20,7 +21,7 @@ from stock.views import ROUTES as STOCK
 router = DefaultRouter(trailing_slash=False)
 router.register("users", Users)
 router.register("companies", CompanyViewSet)
-for route, viewset in {**MASTERS, **CRM, **STOCK, **FINANCE, **SALES}.items():
+for route, viewset in {**MASTERS, **CRM, **STOCK, **FINANCE, **SALES, **BUYING}.items():
     router.register(route, viewset)
 
 

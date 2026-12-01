@@ -55,6 +55,8 @@ INSTALLED_APPS = [
     "stock",
     "finance",
     "sales",
+    "buying",
+    "quality",
 ]
 
 MIDDLEWARE = [

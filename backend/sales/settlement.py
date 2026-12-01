@@ -88,12 +88,13 @@ def cancel_payment(payment):
 
 
 def refresh_status(invoice):
-    """Paid, Partly Paid or Unpaid, from what the ledger says is owed."""
-    if invoice.status in ("Draft", "Pending Approval", "Cancelled"):
+    """Paid, partly paid or unpaid, from what the ledger says is owed --
+    for a sales invoice or a supplier's bill alike."""
+    if invoice.status in (*invoice.draft_statuses, "Cancelled"):
         return
     owed = invoice.outstanding()
-    target = "Paid" if owed <= 0 else ("Posted / Unpaid" if owed >= invoice.grand_total else "Partly Paid")
-    if target == "Posted / Unpaid" and invoice.status == "Overdue":
+    target = invoice.paid_status if owed <= 0 else (invoice.unpaid_status if owed >= invoice.grand_total else invoice.part_paid_status)
+    if target == invoice.unpaid_status and invoice.status == "Overdue":
         return
     if target != invoice.status and target in invoice.lifecycle.allowed_next(invoice.status):
         transition(invoice, target, None)

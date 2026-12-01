@@ -31,6 +31,31 @@ export const NAV: NavGroup[] = [
     ],
   },
   {
+    title: "Buying",
+    items: [
+      { route: "purchase-requisitions", label: "Purchase Requisitions" },
+      { route: "rfqs", label: "Requests for Quotation" },
+      { route: "supplier-quotations", label: "Supplier Quotations" },
+      { route: "purchase-orders", label: "Purchase Orders" },
+      { route: "goods-receipts", label: "Goods Receipts" },
+      { route: "putaway-tasks", label: "Putaway Tasks" },
+      { route: "supplier-invoices", label: "Supplier Invoices" },
+      { route: "debit-notes", label: "Debit Notes" },
+      { route: "suppliers", label: "Suppliers" },
+      { route: "supplier-groups", label: "Supplier Groups" },
+      { route: "sourcing-projects", label: "Sourcing Projects" },
+      { route: "supplier-scorecards", label: "Supplier Scorecards" },
+    ],
+  },
+  {
+    title: "Quality",
+    items: [
+      { route: "quality-inspections", label: "Quality Inspections" },
+      { route: "inspection-templates", label: "Inspection Templates" },
+      { route: "non-conformance-reports", label: "Non Conformance Reports" },
+    ],
+  },
+  {
     title: "Stock",
     items: [
       { route: "items", label: "Items" },

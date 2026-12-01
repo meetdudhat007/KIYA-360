@@ -344,6 +344,7 @@ class SalesInvoice(SellingDocument):
     lifecycle = INVOICE
     #: Moved by payments and the clock, not by people.
     system_statuses = ("Partly Paid", "Paid", "Overdue", "Posted / Unpaid")
+    paid_status, part_paid_status, unpaid_status = "Paid", "Partly Paid", "Posted / Unpaid"
 
     status = models.CharField(max_length=20, choices=INVOICE.choices(), default="Draft", editable=False)
     posting_date = models.DateField()
@@ -468,6 +469,7 @@ class PaymentEntry(NumberedRecord, PostedDocument):
 
     payment_direction = models.CharField(max_length=10, choices=[("Receive", "Receive"), ("Pay", "Pay")], default="Receive")
     customer = models.ForeignKey(Customer, null=True, blank=True, on_delete=models.PROTECT, related_name="+")
+    supplier = models.ForeignKey("buying.Supplier", null=True, blank=True, on_delete=models.PROTECT, related_name="+")
     company = models.ForeignKey(Company, on_delete=models.PROTECT, related_name="+")
     status = models.CharField(max_length=30, choices=PAYMENT.choices(), default="Draft", editable=False)
     payment_date = models.DateField()
@@ -488,7 +490,7 @@ class PaymentEntry(NumberedRecord, PostedDocument):
         return f"{self.code} - {self.party()}" if self.code else "New payment"
 
     def party(self):
-        return self.customer or getattr(self, "supplier", None)
+        return self.customer or self.supplier
 
     def clean(self):
         if self.amount is not None and self.amount <= 0:
@@ -497,6 +499,10 @@ class PaymentEntry(NumberedRecord, PostedDocument):
             raise ValidationError({"bank_account": f"{self.bank_account} is not a bank or cash account; money cannot move through it."})
         if self.payment_direction == "Receive" and not self.customer_id:
             raise ValidationError({"customer": "Say which customer paid."})
+        if self.payment_direction == "Pay" and not self.supplier_id:
+            raise ValidationError({"supplier": "Say which supplier is paid."})
+        if self.customer_id and self.supplier_id:
+            raise ValidationError({"supplier": "A payment is with one party: a customer or a supplier."})
 
     def clean_children(self, tables):
         from .settlement import check_allocations
@@ -523,13 +529,14 @@ class PaymentAllocation(models.Model):
     payment = models.ForeignKey(PaymentEntry, on_delete=models.CASCADE, related_name="allocations")
     idx = models.PositiveIntegerField(default=0)
     sales_invoice = models.ForeignKey(SalesInvoice, null=True, blank=True, on_delete=models.PROTECT, related_name="+")
+    supplier_invoice = models.ForeignKey("buying.SupplierInvoice", null=True, blank=True, on_delete=models.PROTECT, related_name="+")
     allocated_amount = models.DecimalField(max_digits=18, decimal_places=2)
 
     class Meta:
         ordering = ["idx", "id"]
 
     def document(self):
-        return self.sales_invoice or getattr(self, "supplier_invoice", None)
+        return self.sales_invoice or self.supplier_invoice
 
 
 PaymentEntry.child_tables = {"allocations": (PaymentAllocation, "payment")}
