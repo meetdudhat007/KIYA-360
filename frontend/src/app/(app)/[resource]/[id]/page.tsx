@@ -20,6 +20,7 @@ type Record_ = Partial<Row> & {
   allowed_next?: string[];
   actions?: Action[];
   can_write?: boolean;
+  can_move?: boolean;
   status?: string;
   warnings?: string[];
   info_panels?: { title: string; lines: string[] }[];
@@ -230,7 +231,7 @@ export default function RecordForm() {
           <div className="flex flex-wrap items-center gap-3">
             <span className="text-sm text-muted">Status</span>
             <span className="rounded-full bg-brand/10 px-3 py-1 text-sm font-medium text-brand">{row.status}</span>
-            {canWrite && !!row.allowed_next?.length && (
+            {(row.can_move ?? canWrite) && !!row.allowed_next?.length && (
               <>
                 <span className="text-sm text-muted">Move to</span>
                 {row.allowed_next.map((to) => (

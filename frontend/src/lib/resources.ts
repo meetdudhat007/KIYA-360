@@ -34,6 +34,23 @@ export const NAV: NavGroup[] = [
     ],
   },
   {
+    title: "Accounts",
+    items: [
+      { route: "journal-entries", label: "Journal Entries" },
+      { route: "reports/trial-balance", label: "Trial Balance" },
+      { route: "reports/general-ledger", label: "General Ledger" },
+      { route: "accounts", label: "Chart of Accounts" },
+      { route: "cost-centers", label: "Cost Centres" },
+      { route: "company-accounts", label: "Company Accounts" },
+      { route: "tax-templates", label: "Tax Templates" },
+      { route: "payment-terms-templates", label: "Payment Terms Templates" },
+      { route: "payment-terms", label: "Payment Terms" },
+      { route: "modes-of-payment", label: "Modes of Payment" },
+      { route: "fiscal-years", label: "Fiscal Years" },
+      { route: "gl-entries", label: "GL Entries" },
+    ],
+  },
+  {
     title: "Setup",
     items: [
       { route: "companies", label: "Company" },

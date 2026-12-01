@@ -97,6 +97,7 @@ class RecordSerializer(serializers.ModelSerializer):
         view = self.context.get("view")
         if user is not None and view is not None and not isinstance(self.parent, serializers.ListSerializer) and self.parent is None:
             data["can_write"] = view.can_write(instance)
+            data["can_move"] = view.can_move(instance)
             data["actions"] = view.available_actions(instance)
             # Read-only facts beside the form (Where Used) and things the
             # person should know before going on (a build below safety stock).
@@ -278,14 +279,19 @@ class RecordViewSet(viewsets.ModelViewSet):
     def get_serializer_class(self):
         return self.serializer_class or serializer_for(self.queryset.model)
 
-    def can_write(self, record):
+    def can_move(self, record):
+        """May this person change the record's status (or act on it)?"""
         user = self.request.user
         if not user.has_role(*self.write_roles):
             return False
         return record.user_can_write(user) if hasattr(record, "user_can_write") else True
 
+    def can_write(self, record):
+        """May this person edit the record's fields? Not once it is posted."""
+        return self.can_move(record) and not (hasattr(record, "is_locked") and record.is_locked())
+
     def available_actions(self, record):
-        if not self.can_write(record):
+        if not self.can_move(record):
             return []
         return [{"name": name, "label": label} for name, label, test in self.record_actions if test(record)]
 
@@ -293,6 +299,9 @@ class RecordViewSet(viewsets.ModelViewSet):
         serializer.save(created_by=self.request.user, updated_by=self.request.user)
 
     def perform_update(self, serializer):
+        if hasattr(serializer.instance, "is_locked") and serializer.instance.is_locked():
+            raise exceptions.ValidationError({"non_field_errors": [
+                f"This record is {serializer.instance.status} and can no longer be changed; cancel it instead."]})
         serializer.save(updated_by=self.request.user)
 
     def perform_destroy(self, instance):

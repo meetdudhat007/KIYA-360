@@ -12,6 +12,8 @@ from rest_framework.views import APIView
 #: name -> "module.function"; each function takes the request's query params.
 REPORTS = {
     "stock-balance": "stock.reports.stock_balance",
+    "trial-balance": "finance.reports.trial_balance",
+    "general-ledger": "finance.reports.general_ledger",
 }
 
 
