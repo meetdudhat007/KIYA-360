@@ -2,11 +2,33 @@ from django.conf import settings
 from django.conf.urls.static import static
 from django.contrib import admin
 from django.urls import include, path
+from rest_framework.routers import DefaultRouter
+
+from accounts.views import Users
+from core.views import CompanyViewSet
+from masters.views import ROUTES as MASTERS
+
+# Every record type's API lives under /api/<route>. The generic screens
+# find a link field's target through route_of(), so a route is declared
+# once, here.
+router = DefaultRouter(trailing_slash=False)
+router.register("users", Users)
+router.register("companies", CompanyViewSet)
+for route, viewset in MASTERS.items():
+    router.register(route, viewset)
+
+
+def route_of(model):
+    for prefix, viewset, _ in router.registry:
+        if viewset.queryset.model is model:
+            return prefix
+    return None
+
 
 urlpatterns = [
     path("admin/", admin.site.urls),
     path("api/auth/", include("accounts.urls")),
-    path("api/", include("core.urls")),
+    path("api/", include(router.urls)),
 ]
 
 if settings.DEBUG:

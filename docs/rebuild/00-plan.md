@@ -16,8 +16,8 @@ Each step depends on the ones before it. The number of Frappe record types is in
 
 | Step | Module | Status |
 | --- | --- | --- |
-| 1 | Foundation: sign-in, roles, Company, shared record fields | **Done** — 9 tests |
-| 2 | Platform masters: currency, UOM, departments, employees, territories (12) | Not started |
+| 1 | Foundation: sign-in, roles, Company, shared record fields, document numbering | **Done** |
+| 2 | Platform masters: branches, business units, divisions, departments, designations, locations, employees, units and conversions, incoterms, terms and conditions (12) | **Done** — 20 tests in all; generic list and form screens (`DEC-064`). Not carried: the Location map field (latitude and longitude hold the point). |
 | 3 | CRM: leads, contacts, customers, opportunities, tasks (10) | Not started |
 | 4 | Inventory and stock: items, warehouses, stock ledger, FIFO valuation (9 + 1 + 3) | Not started |
 | 5 | Finance: chart of accounts, journal, receivables, payables, tax templates (20 + 2) | Not started |

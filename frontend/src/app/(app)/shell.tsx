@@ -4,13 +4,8 @@ import Image from "next/image";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
+import { NAV } from "@/lib/resources";
 import { useSession } from "@/lib/session";
-
-// Only screens that exist are listed; each module joins as it is rebuilt.
-const NAV = [
-  { href: "/", label: "Home" },
-  { href: "/settings/company", label: "Company" },
-];
 
 export default function Shell({ children }: { children: React.ReactNode }) {
   const { user, loading, signOut } = useSession();
@@ -26,7 +21,7 @@ export default function Shell({ children }: { children: React.ReactNode }) {
     return <p className="m-auto text-muted" role="status">Loading…</p>;
   }
 
-  const active = (href: string) => (href === "/" ? pathname === "/" : pathname.startsWith(href));
+  const active = (href: string) => (href === "/" ? pathname === "/" : pathname === href || pathname.startsWith(`${href}/`));
 
   return (
     <div className="flex min-h-screen flex-col md:flex-row">
@@ -53,20 +48,27 @@ export default function Shell({ children }: { children: React.ReactNode }) {
         <div className="hidden items-center gap-2 px-5 py-4 font-semibold md:flex">
           <Image src="/knit360-logo.svg" alt="" width={28} height={28} /> KNIT 360
         </div>
-        <ul className="space-y-1 p-3">
-          {NAV.map((item) => (
-            <li key={item.href}>
-              <Link
-                href={item.href}
-                onClick={() => setOpen(false)}
-                aria-current={active(item.href) ? "page" : undefined}
-                className="flex min-h-10 items-center rounded-md px-3 text-sm hover:bg-background aria-[current=page]:bg-brand/10 aria-[current=page]:font-medium aria-[current=page]:text-brand"
-              >
-                {item.label}
-              </Link>
-            </li>
+        <div className="space-y-4 p-3">
+          {[{ title: "", items: [{ route: "", label: "Home" }] }, ...NAV].map((group) => (
+            <div key={group.title || "home"}>
+              {group.title && <p className="px-3 pb-1 text-xs font-semibold uppercase tracking-wide text-muted">{group.title}</p>}
+              <ul className="space-y-0.5">
+                {group.items.map((item) => (
+                  <li key={item.route}>
+                    <Link
+                      href={`/${item.route}`}
+                      onClick={() => setOpen(false)}
+                      aria-current={active(`/${item.route}`) ? "page" : undefined}
+                      className="flex min-h-10 items-center rounded-md px-3 text-sm hover:bg-background aria-[current=page]:bg-brand/10 aria-[current=page]:font-medium aria-[current=page]:text-brand"
+                    >
+                      {item.label}
+                    </Link>
+                  </li>
+                ))}
+              </ul>
+            </div>
           ))}
-        </ul>
+        </div>
         <div className="border-t border-line p-3 text-sm">
           <p className="truncate px-3 font-medium">{user.full_name}</p>
           <button

@@ -38,3 +38,25 @@ class CompanyAccess(APITestCase):
         Company.objects.create(company_name="Kelvin Test Co")
         _, client = person("admin@example.com", SYSTEM_MANAGER)
         self.assertEqual(client.post("/api/companies", {"company_name": "Kelvin Test Co"}, format="json").status_code, 400)
+
+
+class Numbering(APITestCase):
+    """K. Numbering: each document type counts on its own, and a number
+    carries its year, so a new year starts again from 1."""
+
+    def test_two_patterns_count_independently_and_carry_their_year(self):
+        from datetime import date
+
+        from .naming import next_name
+
+        when = date(2026, 11, 1)
+        self.assertEqual(next_name("QTN-.YYYY.-.####", when), "QTN-2026-0001")
+        self.assertEqual(next_name("SO-.YYYY.-.####", when), "SO-2026-0001")
+        self.assertEqual(next_name("QTN-.YYYY.-.####", when), "QTN-2026-0002")
+        self.assertEqual(next_name("QTN-.YYYY.-.####", date(2027, 1, 1)), "QTN-2027-0001")
+
+    def test_a_pattern_without_a_counter_is_refused(self):
+        from .naming import next_name
+
+        with self.assertRaises(ValueError):
+            next_name("QTN-.YYYY.")

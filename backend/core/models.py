@@ -21,6 +21,42 @@ class Record(models.Model):
     class Meta:
         abstract = True
 
+    def refuse_self_reference(self, *fields):
+        """A record may not point at itself through any of `fields`."""
+        from django.core.exceptions import ValidationError
+
+        for field in fields:
+            if self.pk and getattr(self, f"{field}_id") == self.pk:
+                raise ValidationError({field: "A record cannot point at itself."})
+
+
+class NamingSeries(models.Model):
+    """The last number handed out for each prefix, e.g. QTN-2026- -> 41."""
+
+    prefix = models.CharField(max_length=100, unique=True)
+    current = models.PositiveIntegerField(default=0)
+
+    def __str__(self):
+        return f"{self.prefix}{self.current}"
+
+
+class NumberedRecord(Record):
+    """A record known by a document number from `naming_pattern`, assigned
+    when it is first saved and never changed."""
+
+    naming_pattern = None
+    code = models.CharField("number", max_length=40, unique=True, editable=False)
+
+    class Meta:
+        abstract = True
+
+    def save(self, *args, **kwargs):
+        if not self.code:
+            from .naming import next_name
+
+            self.code = next_name(self.naming_pattern)
+        super().save(*args, **kwargs)
+
 
 class Company(Record):
     """FR-PADM-1.1.1, ported from the Frappe build's KNIT 360 Company.

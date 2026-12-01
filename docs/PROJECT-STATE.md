@@ -6,8 +6,8 @@ KNIT 360 is being rebuilt on Django 5.2 + Next.js 16 + MySQL 8.4 (`DEC-063`), on
 
 | Item | Now |
 | --- | --- |
-| Built | Step 1 of 12: sign-in, roles, Company (server and screens) |
-| Automated checks | **9** Django tests on MySQL; `next build` and ESLint clean |
+| Built | Steps 1–2 of 12: sign-in, roles, Company, numbering, 11 platform masters, generic list and form screens |
+| Automated checks | **20** Django tests on MySQL; `next build`, type-check and ESLint clean |
 | Parity target | 107 record types, 200 runtime checks and 44 structural tests from the Frappe build |
 
 ## Current Phase

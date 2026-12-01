@@ -4,14 +4,14 @@ import { useEffect, useState } from "react";
 import { ButtonLink, PageHeader, Panel } from "@/components/ui";
 import { api, type Page } from "@/lib/api";
 import { useSession } from "@/lib/session";
-import type { Company } from "./settings/company/types";
+import type { Row } from "@/lib/meta";
 
 export default function Home() {
   const { user, can } = useSession();
-  const [companies, setCompanies] = useState<Company[] | null>(null);
+  const [companies, setCompanies] = useState<Row[] | null>(null);
 
   useEffect(() => {
-    api<Page<Company>>("companies").then((page) => setCompanies(page.results));
+    api<Page<Row>>("companies").then((page) => setCompanies(page.results));
   }, []);
 
   return (
@@ -24,14 +24,14 @@ export default function Home() {
           <div className="space-y-3">
             <p>No company is set up yet. Its name, address, GSTIN and bank details print on every document.</p>
             {can("System Manager") ? (
-              <ButtonLink href="/settings/company/new">Set up the company</ButtonLink>
+              <ButtonLink href="/companies/new">Set up the company</ButtonLink>
             ) : (
               <p className="text-muted">Ask a System Manager to set it up.</p>
             )}
           </div>
         ) : (
           <p>
-            Working for <strong>{companies.map((company) => company.company_name).join(", ")}</strong>. Your roles:{" "}
+            Working for <strong>{companies.map((company) => company.display).join(", ")}</strong>. Your roles:{" "}
             {user?.roles.length ? user.roles.join(", ") : "none yet"}.
           </p>
         )}
