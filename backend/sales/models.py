@@ -296,9 +296,13 @@ class DeliveryNote(NumberedRecord, PostedDocument):
     def on_status_change(self, old, new):
         from . import posting
 
+        from service import units
+
         if new == "Dispatched / In Transit":
             posting.dispatch(self)
+            units.register(self)
         elif new == "Cancelled" and old in ("Dispatched / In Transit",):
+            units.release(self)
             posting.undo(self)
 
 

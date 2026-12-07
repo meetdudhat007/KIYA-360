@@ -14,6 +14,7 @@ REPORTS = {
     "stock-balance": "stock.reports.stock_balance",
     "trial-balance": "finance.reports.trial_balance",
     "general-ledger": "finance.reports.general_ledger",
+    "leave-balances": "hr.reports.leave_balances",
 }
 
 

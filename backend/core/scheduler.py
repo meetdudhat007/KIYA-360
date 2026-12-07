@@ -11,6 +11,7 @@ from importlib import import_module
 EVERY_MINUTE = [
     "crm.reminders.send_reminders",
     "sales.jobs.mark_overdue",
+    "service.entitlement.expire_contracts",
 ]
 
 

@@ -154,3 +154,31 @@ class Company(Record):
 
     def __str__(self):
         return self.company_name
+
+
+class SearchIndex(models.Model):
+    """One row per document, written only by core.search (L. Search)."""
+
+    record_type = models.CharField(max_length=100)
+    record_id = models.BigIntegerField()
+    label = models.CharField("record type", max_length=100)
+    number = models.CharField(max_length=60, blank=True)
+    title = models.CharField(max_length=200)
+    subtitle = models.CharField(max_length=200, blank=True)
+    route = models.CharField(max_length=120)
+    company_id = models.BigIntegerField(null=True, blank=True)
+    #: 1 for a row the system writes (a ledger entry), so it ranks below documents.
+    weight = models.PositiveSmallIntegerField(default=0)
+    content = models.TextField()
+    indexed_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        indexes = [models.Index(fields=["record_type", "record_id"]), models.Index(fields=["number"])]
+        verbose_name_plural = "search index"
+
+    def save(self, *args, **kwargs):
+        if not getattr(self, "_by_indexer", False):
+            from django.core.exceptions import ValidationError
+
+            raise ValidationError("A search index row describes a document; change the document itself, or rebuild the index.")
+        super().save(*args, **kwargs)

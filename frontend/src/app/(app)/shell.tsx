@@ -5,6 +5,7 @@ import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { Bell } from "@/components/bell";
+import { SearchBox } from "@/components/search-box";
 import { NAV } from "@/lib/resources";
 import { useSession } from "@/lib/session";
 
@@ -89,8 +90,11 @@ export default function Shell({ children }: { children: React.ReactNode }) {
       </nav>
 
       <main className="flex-1 px-4 py-6 md:px-8">
-        <div className="mb-2 hidden justify-end md:flex">
-          <Bell />
+        <div className="mb-4 flex items-center gap-2">
+          <SearchBox />
+          <span className="ml-auto hidden md:block">
+            <Bell />
+          </span>
         </div>
         {children}
       </main>

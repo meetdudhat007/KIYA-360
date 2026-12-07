@@ -80,3 +80,14 @@ class Bell(APIView):
     def post(self, request):
         Notification.objects.filter(user=request.user, read=False).update(read=True)
         return Response(status=status.HTTP_204_NO_CONTENT)
+
+
+class Search(APIView):
+    """The search bar: documents matching every word typed (L. Search)."""
+
+    permission_classes = [IsAuthenticated]
+
+    def get(self, request):
+        from .search import search
+
+        return Response({"results": search(request.query_params.get("q", ""), request)})

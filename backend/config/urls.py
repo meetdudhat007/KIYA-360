@@ -5,15 +5,17 @@ from django.urls import include, path
 from rest_framework.routers import DefaultRouter
 
 from accounts.views import Users
-from core.activity import Activity, Bell
+from core.activity import Activity, Bell, Search
 from core.reports import Report
 from core.views import CompanyViewSet
 from crm.views import ROUTES as CRM
 from finance.views import ROUTES as FINANCE
+from hr.views import ROUTES as HR
 from buying.views import ROUTES as BUYING
 from masters.views import ROUTES as MASTERS
 from production.views import ROUTES as PRODUCTION
 from sales.views import ROUTES as SALES
+from service.views import ROUTES as SERVICE
 from stock.views import ROUTES as STOCK
 
 # Every record type's API lives under /api/<route>. The generic screens
@@ -22,7 +24,7 @@ from stock.views import ROUTES as STOCK
 router = DefaultRouter(trailing_slash=False)
 router.register("users", Users)
 router.register("companies", CompanyViewSet)
-for route, viewset in {**MASTERS, **CRM, **STOCK, **FINANCE, **SALES, **BUYING, **PRODUCTION}.items():
+for route, viewset in {**MASTERS, **CRM, **STOCK, **FINANCE, **SALES, **BUYING, **PRODUCTION, **SERVICE, **HR}.items():
     router.register(route, viewset)
 
 
@@ -38,6 +40,7 @@ urlpatterns = [
     path("api/auth/", include("accounts.urls")),
     path("api/activity", Activity.as_view()),
     path("api/bell", Bell.as_view()),
+    path("api/search", Search.as_view()),
     path("api/reports/<slug:name>", Report.as_view()),
     path("api/", include(router.urls)),
 ]

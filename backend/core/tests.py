@@ -60,3 +60,134 @@ class Numbering(APITestCase):
 
         with self.assertRaises(ValueError):
             next_name("QTN-.YYYY.")
+
+
+class Search(APITestCase):
+    """L. Search."""
+
+    def setUp(self):
+        from crm.models import Customer
+        from stock.models import Item
+
+        self.company = Company.objects.create(company_name="Kelvin Test Co")
+        self.customer = Customer.objects.create(customer_name="A V Foundry", company=self.company)
+        self.coil = Item.objects.create(item_code="COIL-25KW")
+        self.user, self.api = person("admin@example.com", SYSTEM_MANAGER)
+
+    def find(self, text, client=None):
+        return (client or self.api).get("/api/search", {"q": text}).json()["results"]
+
+    def quotation(self):
+        response = self.api.post("/api/quotations", {"customer": self.customer.pk, "company": self.company.pk,
+                                                     "items": [{"item": self.coil.pk, "qty": 1, "rate": "1000"}]}, format="json")
+        self.assertEqual(response.status_code, 201, response.content)
+        return response.json()
+
+    def test_a_new_document_is_found_by_its_number_part_of_it_or_what_is_on_it(self):
+        quotation = self.quotation()
+        route = f"/quotations/{quotation['id']}"
+        self.assertEqual(self.find(quotation["code"])[0]["route"], route)
+        self.assertEqual(self.find(quotation["code"][:-2])[0]["route"], route)
+        self.assertIn(route, [row["route"] for row in self.find("COIL-25KW foundry")])
+
+    def test_every_document_is_in_the_index_and_a_rebuild_puts_back_the_same(self):
+        from . import search
+        from .models import SearchIndex
+
+        self.quotation()
+        before = set(SearchIndex.objects.values_list("record_type", "record_id"))
+        expected = {(model._meta.label_lower, pk) for model in search.routes() for pk in model.objects.values_list("pk", flat=True)}
+        self.assertEqual(before, expected)
+        self.assertEqual(search.rebuild(), len(expected))
+        self.assertEqual(set(SearchIndex.objects.values_list("record_type", "record_id")), expected)
+
+    def test_a_renamed_document_is_found_by_its_new_name_and_a_deleted_one_not_at_all(self):
+        self.api.patch(f"/api/customers/{self.customer.pk}", {"customer_name": "Shaifali Steels"}, format="json")
+        self.assertEqual(self.find("Foundry"), [])
+        self.assertEqual(self.find("Shaifali")[0]["route"], f"/customers/{self.customer.pk}")
+        self.api.delete(f"/api/items/{self.coil.pk}")
+        self.assertEqual(self.find("COIL-25KW"), [])
+
+    def test_an_index_row_cannot_be_written_by_hand(self):
+        from django.core.exceptions import ValidationError
+
+        from .models import SearchIndex
+
+        with self.assertRaises(ValidationError):
+            SearchIndex.objects.create(record_type="x", record_id=1, label="x", title="x", route="/x", content="x")
+        self.assertEqual(self.api.post("/api/search", {"q": "x"}).status_code, 405)
+
+    def test_a_ledger_row_does_not_outrank_the_document_it_came_from(self):
+        response = self.api.post("/api/sales-invoices", {"customer": self.customer.pk, "company": self.company.pk, "posting_date": "2026-12-01",
+                                                         "items": [{"item": self.coil.pk, "qty": 1, "rate": "1000"}]}, format="json")
+        invoice = response.json()
+        self.api.post(f"/api/sales-invoices/{invoice['id']}/transition", {"to": "Posted / Unpaid"}, format="json")
+        found = self.find(invoice["code"])
+        self.assertGreater(len(found), 1)
+        self.assertEqual(found[0]["route"], f"/sales-invoices/{invoice['id']}")
+
+    def test_a_result_is_shown_only_to_someone_who_may_open_it(self):
+        response = self.api.post("/api/leads", {"organization_name": "Hidden Metals", "company": self.company.pk,
+                                                "persons": [{"person_name": "Kuldip Singh"}]}, format="json")
+        self.assertEqual(response.status_code, 201, response.content)
+        _, rep = person("rep@example.com", SALES_USER)
+        route = f"/leads/{response.json()['id']}"
+        self.assertIn(route, [row["route"] for row in self.find("Hidden Metals")])
+        self.assertNotIn(route, [row["route"] for row in self.find("Hidden Metals", rep)])
+
+
+class Lifecycles(APITestCase):
+    """C. Lifecycle, across every record type that has a status."""
+
+    def governed(self):
+        from django.apps import apps
+
+        from .lifecycle import StatusRecord
+
+        models = [model for model in apps.get_models() if issubclass(model, StatusRecord) and model.lifecycle is not None]
+        self.assertGreaterEqual(len(models), 30)
+        return models
+
+    def test_every_lifecycle_matches_its_status_field_which_people_cannot_type(self):
+        for model in self.governed():
+            field = model._meta.get_field("status")
+            with self.subTest(model=model.__name__):
+                self.assertEqual(field.choices, model.lifecycle.choices())
+                self.assertEqual(field.default, model.lifecycle.initial)
+                self.assertFalse(field.editable)
+
+    def test_every_lifecycle_is_well_formed(self):
+        for model in self.governed():
+            lifecycle = model.lifecycle
+            with self.subTest(model=model.__name__):
+                self.assertIn(lifecycle.initial, lifecycle.states)
+                for state, targets in lifecycle.transitions.items():
+                    self.assertTrue(set(targets) <= set(lifecycle.states), f"{state} -> {targets}")
+                    self.assertNotIn(state, targets)
+                reached, frontier = {lifecycle.initial}, [lifecycle.initial]
+                while frontier:
+                    for target in lifecycle.allowed_next(frontier.pop()):
+                        if target not in reached:
+                            reached.add(target)
+                            frontier.append(target)
+                self.assertEqual(reached, set(lifecycle.states), "every state can be reached")
+
+    def test_a_legal_move_is_logged_and_an_illegal_or_unknown_one_refused(self):
+        from django.core.exceptions import ValidationError
+
+        from crm.models import Customer
+        from sales.models import Enquiry
+
+        from .lifecycle import transition
+        from .models import StatusLog
+
+        company = Company.objects.create(company_name="Kelvin Test Co")
+        user, _ = person("admin@example.com", SYSTEM_MANAGER)
+        enquiry = Enquiry.objects.create(title="Furnace", customer=Customer.objects.create(customer_name="A V Foundry", company=company), company=company)
+        target = enquiry.allowed_next()[0]
+        self.assertTrue(set(enquiry.allowed_next()) <= set(Enquiry.lifecycle.states))
+        transition(enquiry, target, user)
+        self.assertEqual((enquiry.status, StatusLog.objects.get().to_status), (target, target))
+        for bad in ("Not A Status", Enquiry.lifecycle.initial):
+            with self.assertRaises(ValidationError):
+                transition(enquiry, bad, user)

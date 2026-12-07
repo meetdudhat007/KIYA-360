@@ -56,6 +56,17 @@ export const NAV: NavGroup[] = [
     ],
   },
   {
+    title: "Service",
+    items: [
+      { route: "service-requests", label: "Service Requests" },
+      { route: "field-work-orders", label: "Field Work Orders" },
+      { route: "service-dispatches", label: "Engineer Visits" },
+      { route: "maintenance-schedules", label: "Maintenance Schedules" },
+      { route: "service-contracts", label: "Warranties and Contracts" },
+      { route: "assets", label: "Installed Assets" },
+    ],
+  },
+  {
     title: "Quality",
     items: [
       { route: "quality-inspections", label: "Quality Inspections" },
@@ -93,6 +104,18 @@ export const NAV: NavGroup[] = [
       { route: "modes-of-payment", label: "Modes of Payment" },
       { route: "fiscal-years", label: "Fiscal Years" },
       { route: "gl-entries", label: "GL Entries" },
+    ],
+  },
+  {
+    title: "HR",
+    items: [
+      { route: "leave-applications", label: "Leave Applications" },
+      { route: "leave-allocations", label: "Leave Allocations" },
+      { route: "reports/leave-balances", label: "Leave Balances" },
+      { route: "leave-ledger", label: "Leave Ledger" },
+      { route: "leave-types", label: "Leave Types" },
+      { route: "leave-periods", label: "Leave Periods" },
+      { route: "holiday-lists", label: "Holiday Lists" },
     ],
   },
   {
