@@ -1,0 +1,86 @@
+# KNIT 360 on one server: Caddy (HTTPS) -> Next.js and the Django API, with
+# MySQL and the scheduler. See docs/03-guides/publish_on_a_server.md.
+#
+#   cd infrastructure/production && docker compose up -d --build
+
+name: knit360
+
+x-backend: &backend
+  build: ../../backend
+  image: knit360-backend
+  restart: unless-stopped
+  env_file: .env
+  environment:
+    DJANGO_DEBUG: "0"
+    DJANGO_ALLOWED_HOSTS: ${SITE_HOST:?set SITE_HOST in .env}
+    DJANGO_CSRF_TRUSTED_ORIGINS: https://${SITE_HOST}
+    DJANGO_SECURE_COOKIES: ${SECURE_COOKIES:-1}
+    DJANGO_BEHIND_PROXY: "1"
+    DB_HOST: mysql
+    DB_PORT: "3306"
+    DB_NAME: knit360
+    DB_USER: root
+  depends_on:
+    mysql:
+      condition: service_healthy
+
+services:
+  mysql:
+    image: mysql:8.4
+    restart: unless-stopped
+    environment:
+      MYSQL_ROOT_PASSWORD: ${DB_PASSWORD:?set DB_PASSWORD in .env}
+      MYSQL_DATABASE: knit360
+    command: ["--character-set-server=utf8mb4", "--collation-server=utf8mb4_unicode_ci", "--innodb-buffer-pool-size=256M"]
+    volumes:
+      - mysql-data:/var/lib/mysql
+    healthcheck:
+      test: ["CMD-SHELL", "mysqladmin ping -h 127.0.0.1 -uroot -p\"$$MYSQL_ROOT_PASSWORD\" --silent"]
+      interval: 5s
+      retries: 30
+
+  backend:
+    <<: *backend
+    volumes:
+      - static:/app/staticfiles
+      - media:/app/media
+    # Healthy once migrations have run and gunicorn answers.
+    healthcheck:
+      test: ["CMD", "python", "-c", "import os, urllib.request as u; u.urlopen(u.Request('http://127.0.0.1:8000/api/auth/csrf', headers={'Host': os.environ['DJANGO_ALLOWED_HOSTS']}), timeout=5)"]
+      interval: 10s
+      timeout: 6s
+      start_period: 900s
+      retries: 5
+
+  scheduler:
+    <<: *backend
+    command: ["python", "manage.py", "run_scheduler"]
+    depends_on:
+      backend:
+        condition: service_healthy
+
+  frontend:
+    build: ../../frontend
+    image: knit360-frontend
+    restart: unless-stopped
+
+  caddy:
+    image: caddy:2.10
+    restart: unless-stopped
+    ports: ["80:80", "443:443"]
+    environment:
+      SITE_ADDRESS: ${SITE_ADDRESS:-${SITE_HOST}}
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - static:/srv/static:ro
+      - media:/srv/media:ro
+      - caddy-data:/data
+      - caddy-config:/config
+    depends_on: [backend, frontend]
+
+volumes:
+  mysql-data:
+  static:
+  media:
+  caddy-data:
+  caddy-config:

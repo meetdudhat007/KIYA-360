@@ -79,6 +79,7 @@ export const NAV: NavGroup[] = [
     items: [
       { route: "items", label: "Items" },
       { route: "product-builds", label: "Product Builds" },
+      { route: "stock-reservations", label: "Stock Reservations" },
       { route: "reports/stock-balance", label: "Stock Balance" },
       { route: "stock-ledger", label: "Stock Ledger" },
       { route: "warehouses", label: "Warehouses" },

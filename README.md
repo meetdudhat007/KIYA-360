@@ -7,6 +7,7 @@ CRM and ERP for the furnace business, rebuilt on Django, Next.js and MySQL (`DEC
 - `backend/` — Django 5.2 + Django REST Framework: the database, business rules and the `/api`.
 - `frontend/` — Next.js 16: every screen. It forwards `/api` and `/media` to the backend, so the browser sees one site.
 - `infrastructure/docker-compose.dev.yml` — the MySQL 8.4 server used in development.
+- `infrastructure/production/` — the whole system on one server: Caddy (HTTPS), Next.js, Django with gunicorn, MySQL and the scheduler. How to publish it: `docs/03-guides/publish_on_a_server.md`.
 
 ## Running it on this PC
 

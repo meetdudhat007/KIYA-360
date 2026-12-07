@@ -544,3 +544,28 @@ class PaymentAllocation(models.Model):
 
 
 PaymentEntry.child_tables = {"allocations": (PaymentAllocation, "payment")}
+
+
+class StockReservation(NumberedRecord):
+    """FR-INV-002. Stock held for an order. A plain record, as in the Frappe
+    build: it does not yet stop the stock being dispatched elsewhere."""
+
+    naming_pattern = "RSV-.YYYY.-.####"
+
+    sales_order = models.ForeignKey(SalesOrder, on_delete=models.PROTECT, related_name="reservations")
+    item = models.ForeignKey(Item, null=True, blank=True, on_delete=models.PROTECT, related_name="+")
+    company = models.ForeignKey(Company, on_delete=models.PROTECT, related_name="+")
+    warehouse = models.ForeignKey(Warehouse, null=True, blank=True, on_delete=models.PROTECT, related_name="+")
+    reserved_qty = models.DecimalField("reserved quantity", max_digits=18, decimal_places=3, null=True, blank=True)
+    batch_no = models.CharField("batch number", max_length=140, blank=True)
+    serial_numbers = models.TextField(blank=True)
+
+    class Meta:
+        ordering = ["-created_at"]
+
+    def __str__(self):
+        return f"{self.code} - {self.sales_order.code}" if self.code else "New reservation"
+
+    def clean(self):
+        if self.reserved_qty is not None and self.reserved_qty <= 0:
+            raise ValidationError({"reserved_qty": "Reserve more than nothing."})

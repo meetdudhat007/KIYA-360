@@ -2,6 +2,7 @@
 
 | Date | Phase | Status | Summary | Important Files | Important Decisions | Validation |
 | --- | --- | --- | --- | --- | --- | --- |
+| 7 December 2026 | Rebuild — step 12, production hosting | Built | Production Docker stack and publishing guide; stock reservation. | `infrastructure/production/*`, `backend/Dockerfile`, `backend/start.sh`, `frontend/Dockerfile`, `accounts/management/commands/create_admin.py`, `docs/03-guides/publish_on_a_server.md`; `sales` (StockReservation) | `DEC-065` | Django tests 116/116 on MySQL; ESLint and type-check clean; stack built and run over HTTPS on this PC, then removed. |
 | 7 December 2026 | Rebuild — step 11, lifecycle checks and search | Built | Search index across all record types; structural lifecycle checks. | `backend/core/search.py`, `core/models.py`, `core/tests.py`; `frontend/src/components/search-box.tsx` | `DEC-063`, `DEC-064` | Django tests 115/115 on MySQL; ESLint and type-check clean. |
 | 7 December 2026 | Rebuild — step 10, HR leave | Built | Leave type, holiday list, leave period, leave allocation, leave application, leave ledger entry. | `backend/hr/*` (new) | `DEC-063` | Django tests 106/106 on MySQL. |
 | 7 December 2026 | Rebuild — step 9, after-sale service | Built | Asset, service contract, service request, service dispatch, maintenance schedule, field work order. | `backend/service/*` (new); `sales/models.py`, `core/scheduler.py` | `DEC-041`, `DEC-063` | Django tests 99/99 on MySQL. |

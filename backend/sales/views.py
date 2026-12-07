@@ -109,6 +109,14 @@ class PaymentEntryViewSet(Base):
     list_filters = ["status", "payment_direction"]
 
 
+class StockReservationViewSet(Base):
+    queryset = m.StockReservation.objects.select_related("sales_order", "item", "warehouse")
+    title = "Stock Reservation"
+    list_display = ["code", "sales_order", "item", "warehouse", "reserved_qty"]
+    search_fields = ["code", "sales_order__code", "item__item_code"]
+    list_filters = ["sales_order", "item"]
+
+
 ROUTES = {
     "enquiries": EnquiryViewSet,
     "quotations": QuotationViewSet,
@@ -117,6 +125,7 @@ ROUTES = {
     "sales-invoices": SalesInvoiceViewSet,
     "credit-notes": CreditNoteViewSet,
     "payments": PaymentEntryViewSet,
+    "stock-reservations": StockReservationViewSet,
 }
 ROUTE_OF = {viewset.queryset.model: route for route, viewset in ROUTES.items()}
 

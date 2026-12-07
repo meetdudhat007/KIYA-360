@@ -314,3 +314,11 @@ class Sales(APITestCase):
         SalesInvoice.objects.filter(pk=invoice["id"]).update(due_date=date(2020, 1, 1))
         self.assertEqual(mark_overdue(), 1)
         self.assertEqual(SalesInvoice.objects.get(pk=invoice["id"]).status, "Overdue")
+
+    # Stock reservation ------------------------------------------------------
+
+    def test_stock_is_reserved_for_an_order_and_a_nil_reservation_refused(self):
+        order = self.post("sales-orders", {"customer": self.customer.pk, "company": self.company.pk, "items": [{"item": self.coil.pk, "qty": 2}]})
+        body = {"sales_order": order["id"], "company": self.company.pk, "item": self.coil.pk, "warehouse": self.stores.pk}
+        self.assertIn("more than nothing", str(self.post("stock-reservations", {**body, "reserved_qty": 0}, status=400)))
+        self.assertTrue(self.post("stock-reservations", {**body, "reserved_qty": 2})["code"].startswith("RSV-"))
