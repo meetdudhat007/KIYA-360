@@ -4,7 +4,7 @@
 
 - **The rebuild is complete: all 12 steps of `docs/rebuild/00-plan.md` are done** on branch `rebuild-django-nextjs` -- after-sale service (`backend/service`), HR leave (`backend/hr`), global search and lifecycle checks (`core/search.py`, `core/tests.py`), stock reservations, and the production setup. 116 Django tests pass on MySQL; type-check and ESLint are clean.
 - **Publishing (`DEC-065`):** `infrastructure/production/` runs everything on one server with Docker Compose -- Caddy (free HTTPS, sslip.io name when there is no domain), Next.js, Django under gunicorn, MySQL, the scheduler. Owner's steps: `docs/03-guides/publish_on_a_server.md` (Oracle Cloud Always Free preferred, no tunnel). First login: `manage.py create_admin <email>` inside the backend container; the owner types the password.
-- **Before publishing, the branch must be pushed** (only when the owner asks). The guide clones `rebuild-django-nextjs`; after it is merged into `main`, drop the `-b` option there.
+- **Pushed (8 December 2026):** branch `rebuild-django-nextjs` is on GitHub; `main` still holds the Frappe build. The guide clones this branch; after it is merged into `main`, drop the `-b` option there.
 - **Not carried over:** the Lead page's special layout (the generic form is used); stock reservations do not yet block dispatch (as in Frappe).
 - `infrastructure/production/.env` on this PC is the old Frappe settings file (ignored by git); the new stack's server copies `.env.example` instead.
 
