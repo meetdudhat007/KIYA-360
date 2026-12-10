@@ -6,6 +6,7 @@ from rest_framework.routers import DefaultRouter
 
 from accounts.views import Users
 from core.activity import Activity, Bell, Search
+from core.desk import Desk
 from core.reports import Report
 from core.views import CompanyViewSet
 from crm.views import ROUTES as CRM
@@ -41,6 +42,7 @@ urlpatterns = [
     path("api/activity", Activity.as_view()),
     path("api/bell", Bell.as_view()),
     path("api/search", Search.as_view()),
+    path("api/desk", Desk.as_view()),
     path("api/reports/<slug:name>", Report.as_view()),
     path("api/", include(router.urls)),
 ]

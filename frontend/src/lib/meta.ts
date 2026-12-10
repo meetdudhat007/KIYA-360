@@ -20,6 +20,41 @@ export type FieldMeta = {
   child?: { children?: Record<string, FieldMeta> };
 };
 
+// The Frappe build's layout for a record type (core/frappe_layout.json).
+export type LayoutField = {
+  label?: string;
+  fieldtype: string;
+  options?: string;
+  description?: string;
+  reqd?: number;
+  bold?: number;
+  read_only?: number;
+  hidden?: number;
+  in_list_view?: number;
+  in_standard_filter?: number;
+  columns?: number;
+  depends_on?: string;
+  collapsible?: number;
+};
+export type LayoutSection = { label?: string; collapsible?: number; description?: string; hide_border?: number; columns: { label?: string; fields: string[] }[] };
+export type Layout = {
+  doctype: string;
+  module?: string;
+  description?: string;
+  title_field?: string;
+  search_fields?: string;
+  sort_field?: string;
+  sort_order?: string;
+  image_field?: string;
+  istable?: number;
+  is_submittable?: number;
+  quick_entry?: number;
+  editable_grid?: number;
+  status_flow?: { happy_path: string[]; locking: string[] };
+  tabs: { label: string; sections: LayoutSection[] }[];
+  fields: Record<string, LayoutField>;
+};
+
 export type Meta = {
   title: string;
   fields: Record<string, FieldMeta>;
@@ -33,6 +68,8 @@ export type Meta = {
   list_filters: string[];
   related_lists: { title: string; route: string; field: string; columns: string[]; toggle?: string }[];
   record_type: string;
+  layout: Layout | null;
+  child_layouts: Record<string, Layout>;
 };
 
 export type Row = Record<string, unknown> & { id: number; display: string };

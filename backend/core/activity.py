@@ -49,7 +49,8 @@ class Activity(APIView):
             {"kind": "comment", "at": c.created_at, "by": name_of(c.created_by), "type": c.comment_type, "text": c.text}
             for c in Comment.objects.filter(record_type=record_type, record_id=record_id).select_related("created_by")
         ] + [
-            {"kind": "status", "at": s.at, "by": name_of(s.user), "type": "", "text": f"{s.from_status} → {s.to_status}"}
+            {"kind": "status", "at": s.at, "by": name_of(s.user), "type": "", "text": f"{s.from_status} → {s.to_status}",
+             "from": s.from_status, "to": s.to_status, "reason": s.reason}
             for s in StatusLog.objects.filter(record_type=record_type, record_id=record_id).select_related("user")
         ]
         return Response(sorted(entries, key=lambda entry: entry["at"]))

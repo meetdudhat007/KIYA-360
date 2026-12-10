@@ -1,15 +1,20 @@
 "use client";
 
-// A link field: type to search the target record type, pick one. The chosen
-// id travels in a hidden input named after the field, so the form posts it.
+// A link field in Frappe's markup (form/controls/link.js): an awesomplete
+// input with clear and open buttons. Type to search the target record type,
+// pick one. The chosen id travels in a hidden input named after the field,
+// so the form posts it.
 
+import Link from "next/link";
 import { useEffect, useId, useRef, useState } from "react";
+import { Icon } from "@/components/frappe/icon";
 import { api, type Page } from "@/lib/api";
 import type { Row } from "@/lib/meta";
 
 type Props = {
   name: string;
   label?: string;
+  placeholder?: string;
   onChange?: (id: number | null, text: string) => void;
   related: string;
   value: number | null;
@@ -18,13 +23,15 @@ type Props = {
   required?: boolean;
   invalid?: boolean;
   describedBy?: string;
+  className?: string;
 };
 
-export function LinkSelect({ name, label, onChange, related, value, display, disabled, required, invalid, describedBy }: Props) {
+export function LinkSelect({ name, label, placeholder, onChange, related, value, display, disabled, required, invalid, describedBy, className = "input-with-feedback form-control" }: Props) {
   const [chosen, setChosen] = useState<{ id: number | null; text: string }>({ id: value, text: display ?? "" });
   const [query, setQuery] = useState(display ?? "");
   const [options, setOptions] = useState<Row[]>([]);
   const [open, setOpen] = useState(false);
+  const [focused, setFocused] = useState(false);
   const [active, setActive] = useState(0);
   const listId = useId();
   const box = useRef<HTMLDivElement>(null);
@@ -69,62 +76,71 @@ export function LinkSelect({ name, label, onChange, related, value, display, dis
   return (
     <div
       ref={box}
-      className="relative"
+      className="link-field ui-front"
+      style={{ position: "relative" }}
       onBlur={(event) => {
         if (!box.current?.contains(event.relatedTarget as Node)) {
           setOpen(false);
-          if (!query.trim()) pick(null);
-          else setQuery(chosen.text);
+          setFocused(false);
+          if (!query.trim()) {
+            if (chosen.id !== null) pick(null);
+          } else setQuery(chosen.text);
         }
       }}
     >
       {!onChange && <input type="hidden" name={name} value={chosen.id ?? ""} />}
-      <input
-        id={label ? undefined : name}
-        aria-label={label}
-        role="combobox"
-        aria-expanded={open}
-        aria-controls={listId}
-        aria-autocomplete="list"
-        aria-activedescendant={open && options[active] ? `${listId}-${active}` : undefined}
-        aria-invalid={invalid || undefined}
-        aria-describedby={describedBy}
-        aria-required={required || undefined}
-        autoComplete="off"
-        disabled={disabled}
-        value={query}
-        placeholder="Type to search"
-        onChange={(event) => {
-          setQuery(event.target.value);
-          setOpen(true);
-        }}
-        onFocus={() => setOpen(true)}
-        onKeyDown={onKey}
-        className="block w-full min-h-10 rounded-md border border-line bg-surface px-3 py-2 text-sm placeholder:text-muted disabled:bg-background aria-invalid:border-danger"
-      />
-      {open && (
-        <ul id={listId} role="listbox" className="absolute z-10 mt-1 max-h-60 w-full overflow-auto rounded-md border border-line bg-surface py-1 shadow-lg">
-          {!required && chosen.id !== null && (
-            <li role="option" aria-selected={false} tabIndex={-1} className="cursor-pointer px-3 py-2 text-sm text-muted hover:bg-background" onMouseDown={(event) => event.preventDefault()} onClick={() => pick(null)}>
-              Clear
-            </li>
-          )}
-          {options.length === 0 && <li className="px-3 py-2 text-sm text-muted">No matches</li>}
+      <div className="awesomplete">
+        <input
+          type="text"
+          className={className}
+          id={label ? undefined : name}
+          aria-label={label}
+          role="combobox"
+          aria-expanded={open}
+          aria-owns={listId}
+          aria-controls={listId}
+          aria-autocomplete="list"
+          aria-activedescendant={open && options[active] ? `${listId}-${active}` : undefined}
+          aria-invalid={invalid || undefined}
+          aria-describedby={describedBy}
+          aria-required={required || undefined}
+          autoComplete="off"
+          disabled={disabled}
+          value={query}
+          placeholder={placeholder}
+          data-fieldtype="Link"
+          data-fieldname={name}
+          onChange={(event) => {
+            setQuery(event.target.value);
+            setOpen(true);
+          }}
+          onFocus={() => {
+            setFocused(true);
+            setOpen(true);
+          }}
+          onKeyDown={onKey}
+        />
+        <ul role="listbox" id={listId} hidden={!open || !options.length}>
           {options.map((row, index) => (
-            <li
-              key={row.id}
-              id={`${listId}-${index}`}
-              role="option"
-              aria-selected={index === active}
-              tabIndex={-1}
-              className="cursor-pointer px-3 py-2 text-sm aria-selected:bg-brand/10 hover:bg-background"
-              onMouseDown={(event) => event.preventDefault()}
-              onClick={() => pick(row)}
-            >
-              {row.display}
-            </li>
+            <div key={row.id} id={`${listId}-${index}`} role="option" aria-selected={index === active}
+              onMouseDown={(event) => event.preventDefault()} onClick={() => pick(row)}>
+              <p title={row.display}>
+                <strong>{row.display}</strong>
+              </p>
+            </div>
           ))}
         </ul>
+      </div>
+      {!disabled && focused && chosen.id !== null && (
+        <span className="link-btn" style={{ display: "inline-block" }}>
+          <a className="btn-clear" style={{ display: "inline-block" }} title="Clear Link" role="button" tabIndex={-1}
+            onMouseDown={(event) => event.preventDefault()} onClick={() => pick(null)}>
+            <Icon name="close" size="xs" className="es-icon" />
+          </a>
+          <Link className="btn-open" tabIndex={-1} style={{ display: "inline-block" }} title="Open Link" href={`/${related}/${chosen.id}`}>
+            <Icon name="arrow-right" size="xs" />
+          </Link>
+        </span>
       )}
     </div>
   );

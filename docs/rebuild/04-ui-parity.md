@@ -10,7 +10,7 @@ Frappe's framework is MIT-licensed (`apps/frappe/LICENSE`, Frappe 15.121.1). Its
 
 ## What the Django version is missing
 
-Status: **Missing** until each line is marked Done.
+Status: see **Progress** at the end; a line not listed there is still Missing.
 
 ### Shell (Frappe Desk)
 
@@ -70,3 +70,33 @@ Status: **Missing** until each line is marked Done.
 | O1 | Sending documents by email from the default address omchaudhari2627@gmail.com (the owner enters the mail password) | owner 7 Oct |
 | O2 | BRD requirement coverage report | `knit_360_requirement_coverage` report |
 | O3 | Business Status Log list | `desk.py` |
+
+## Progress — 10 December 2026
+
+The look now comes from Frappe's own files, copied under `frontend/public/assets/frappe` with Frappe's MIT `LICENSE`: the desk, website, login and report stylesheets, the Timeless and Espresso icon sprites, the Inter and Font Awesome fonts, and the empty-state pictures. Tailwind is removed. Charts use `frappe-charts` 2.0.0-rc27 and reports `frappe-datatable` 1.20.7, the versions Frappe 15.121.1 ships.
+
+Layouts come from the old DocTypes: `manage.py import_frappe_layout backend/knit360_core/knit360_core` writes `backend/core/frappe_layout.json` (105 DocTypes: tabs, sections, columns, labels, descriptions, list columns, standard filters, sort, title field, and each status flow's happy path and locking statuses). Fields the old DocTypes had but Django does not are listed under `not_copied` in that file.
+
+| # | Status | Note |
+| --- | --- | --- |
+| S1 | Done | Frappe navbar: logo, breadcrumbs, search (Ctrl + G), notifications, Help (About only; "Frappe Support" was hidden), user menu (Reload, Toggle Full Width, Log out). |
+| S2 | Done, one gap | Every workspace with its icon, from `core/desk.py`. Business Status is missing: Django has no Business Status Log list yet (O3). |
+| S3, S4 | Done | Shortcuts and link cards as `desk.py` built them. |
+| S5, S6 | Done | Charts and number cards as `dashboards.py`; the old business status is the record's `status`. |
+| S7 | Missing | CRM workspace My Tasks. |
+| S8 | Done | KNIT 360 logo and name; no Frappe branding. |
+| L1 | Done | Frappe list markup: ID and standard filters, Filter (equals) and sort, count, 20 / 100 / 500 / 2500 and Load More, tick boxes with Actions → Delete, Draft / Submitted / Cancelled pills, sidebar Assigned To / Created By counts. |
+| L2 | Missing | List Settings button and per-user columns. |
+| L3, L4 | Done | CRM lists sized as `crm_lists.bundle.js`, gear menu; lead list without sidebar. |
+| L5 | Missing | Report view. |
+| F1 | Done | Frappe form markup from each old DocType: tabs, sections (collapsible), columns, controls, grid with row editing, sidebar (edited / created), Not Saved / Draft / Submitted / Cancelled indicator, Ctrl + S. |
+| F2 | Done | Lead fields show descriptions behind the outline "i". |
+| F3 | Done | Next status as the primary button, the others beside it; a locking move asks to confirm and an ending move asks for an optional reason, kept in the status history. |
+| F4 | Partly | Activity timeline and comments, Print. Email is O1. |
+| F5–F8 | Partly | Contacts, Where Used and service history show as sections from the server's panels, not yet where the old forms placed them. |
+| C1 | Done | From the old Lead DocType. |
+| C6 | Done | Lead comment type beside the Comments heading, in bold above the text, with date and time. |
+| C2–C5, C7–C10 | Missing | Lead person blocks, access dropdowns, tasks panel, lead list cells and filter bar, Contact layout. |
+| O1–O3 | Missing | |
+
+Not copied on purpose: the login page's "Forgot Password?" and "Login with Email Link", because nothing behind them exists yet.

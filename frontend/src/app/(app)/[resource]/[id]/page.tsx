@@ -1,95 +1,84 @@
 "use client";
 
+// Any record type's form, in Frappe's form markup (form/form.js, layout.js,
+// section.js, column.js): the page head with the indicator and the status
+// buttons of business_status.bundle.js, the old DocType's tabs, sections and
+// columns, the sidebar, and the activity timeline below.
+
 import { useParams, useRouter, useSearchParams } from "next/navigation";
-import { useEffect, useState } from "react";
-import { Activity } from "@/components/activity";
-import { LinkSelect } from "@/components/link-select";
+import { useCallback, useEffect, useMemo, useState } from "react";
+import { Control, fieldtype, Grid, newKey, type GridRow, type Values } from "@/components/frappe/controls";
+import { Alert, Dialog, MenuDropdown, Page, useCrumbs, When, type MenuItem } from "@/components/frappe/desk";
+import { Icon } from "@/components/frappe/icon";
+import { Timeline } from "@/components/frappe/timeline";
+import { slug } from "@/components/frappe/workspace";
 import { RelatedList } from "@/components/related-list";
-import { newKey, TableEditor, type TableRow } from "@/components/table-editor";
-import { Button, Notice, PageHeader, Panel } from "@/components/ui";
 import { api, ApiError } from "@/lib/api";
-import { useMeta, type FieldMeta, type Row } from "@/lib/meta";
+import { useMeta, type FieldMeta, type LayoutSection, type Meta } from "@/lib/meta";
 import { labelOf } from "@/lib/resources";
 
-const HIDDEN = new Set(["id", "display", "created_at", "updated_at", "status"]);
-const input =
-  "block w-full min-h-10 rounded-md border border-line bg-surface px-3 py-2 text-sm placeholder:text-muted disabled:bg-background aria-invalid:border-danger";
+const HIDDEN = new Set(["id", "display", "created_at", "updated_at", "status", "created_by", "updated_by", "code"]);
 
+type Step = { status: string; locks: boolean; terminal: boolean; is_forward: boolean };
 type Action = { name: string; label: string };
-type Record_ = Partial<Row> & {
+type Record_ = Values & {
+  id?: number;
+  display?: string;
+  status?: string;
   allowed_next?: string[];
+  next_steps?: Step[];
   actions?: Action[];
   can_write?: boolean;
   can_move?: boolean;
-  status?: string;
   warnings?: string[];
   info_panels?: { title: string; lines: string[] }[];
+  created_at?: string;
+  updated_at?: string;
+  created_by_display?: string;
+  updated_by_display?: string;
 };
 
 function isTable(field: FieldMeta) {
   return !!field.child?.children;
 }
 
-function Control({ name, field, row, disabled, errors }: { name: string; field: FieldMeta; row: Record_; disabled: boolean; errors?: string[] }) {
-  const value = row[name];
-  const describedBy = [field.help_text && `${name}-help`, errors?.length && `${name}-error`].filter(Boolean).join(" ") || undefined;
-  const shared = { id: name, name, disabled, "aria-invalid": errors?.length ? true : undefined, "aria-describedby": describedBy, required: field.required };
-  // A field may narrow its choices for this record, e.g. a lead's Stage Detail.
-  const narrowed = row[`${name}_options`] as string[] | undefined;
-  const choices = narrowed ? field.choices?.filter((choice) => narrowed.includes(String(choice.value))) : field.choices;
-
-  if (field.read_only) return <p className="min-h-10 py-2 text-sm">{String(row[`${name}_display`] ?? value ?? "") || "—"}</p>;
-  if (field.related)
-    return (
-      <LinkSelect name={name} related={field.related} value={(value as number) ?? null} display={(row[`${name}_display`] as string) ?? null}
-        disabled={disabled} required={field.required} invalid={!!errors?.length} describedBy={describedBy} />
-    );
-  if (field.type === "boolean")
-    return <input type="checkbox" {...shared} required={false} defaultChecked={!!value} className="size-5 accent-brand" />;
-  if (choices)
-    return (
-      <select {...shared} defaultValue={(value as string) ?? ""} className={input}>
-        {!field.required && <option value="">—</option>}
-        {choices.map((choice) => (
-          <option key={choice.value} value={choice.value}>{choice.display_name}</option>
-        ))}
-      </select>
-    );
-  if (field.type === "file upload" || field.type === "image upload")
-    return (
-      <div>
-        {/* eslint-disable-next-line @next/next/no-img-element -- an uploaded file of any size */}
-        {typeof value === "string" && value && <img src={value.replace(/^https?:\/\/[^/]+/, "")} alt="Current file" className="mb-2 max-h-12" />}
-        <input type="file" {...shared} required={false} className="block text-sm" />
-      </div>
-    );
-  if (field.multiline) return <textarea rows={4} {...shared} defaultValue={(value as string) ?? ""} className={input} />;
-  const type = { integer: "number", decimal: "number", float: "number", email: "email", url: "url", date: "date", time: "time", datetime: "datetime-local" }[field.type] ?? "text";
-  return (
-    <input type={type} step={type === "number" ? "any" : undefined} maxLength={field.max_length} {...shared}
-      defaultValue={type === "datetime-local" ? String(value ?? "").slice(0, 16) : ((value as string) ?? "")} className={input} />
-  );
+// frappe.get_indicator for a form: Not Saved, then the docstatus of a
+// submittable record (from the status that locks it), else enabled/disabled.
+function indicatorOf(meta: Meta, record: Record_, dirty: boolean, isNew: boolean) {
+  if (dirty || isNew) return { label: "Not Saved", colour: "orange" };
+  const layout = meta.layout;
+  if (layout?.is_submittable && record.status) {
+    if (record.status === "Cancelled") return { label: "Cancelled", colour: "red" };
+    if ((layout as { status_flow?: { locking: string[] } }).status_flow?.locking.includes(record.status)) return { label: "Submitted", colour: "blue" };
+    return { label: "Draft", colour: "red" };
+  }
+  if ("enabled" in record) return record.enabled ? { label: "Enabled", colour: "blue" } : { label: "Disabled", colour: "grey" };
+  if ("disabled" in record) return record.disabled ? { label: "Disabled", colour: "grey" } : { label: "Enabled", colour: "blue" };
+  return null;
 }
 
 // The form's plain fields as JSON: empty means "none" for anything but text.
-function readForm(form: FormData, fields: Record<string, FieldMeta>) {
-  const body: Record<string, unknown> = {};
+function body(values: Values, fields: Record<string, FieldMeta>, tables: Record<string, GridRow[]>) {
+  const out: Record<string, unknown> = {};
   for (const [name, field] of Object.entries(fields)) {
-    if (field.read_only || isTable(field) || HIDDEN.has(name)) continue;
-    if (field.type === "boolean") body[name] = form.has(name);
-    else if (form.has(name)) {
-      const value = String(form.get(name) ?? "");
-      const text = ["string", "email", "url"].includes(field.type) || (field.choices && !field.required);
-      body[name] = value === "" && !text ? null : value;
+    if (field.read_only || HIDDEN.has(name)) continue;
+    if (isTable(field)) {
+      out[name] = (tables[name] ?? []).map(({ _key, ...rest }) => (void _key, rest));
+      continue;
     }
+    if (!(name in values)) continue;
+    const value = values[name];
+    if (value instanceof File) continue;
+    const text = ["string", "email", "url"].includes(field.type) || (field.choices && !field.required);
+    out[name] = (value === "" || value === undefined) && !text ? null : (value ?? (text ? "" : null));
   }
-  return body;
+  return out;
 }
 
 // A new form opened from another record carries it in the address, e.g.
 // /tasks/new?lead=5&lead_display=... from a lead's tasks.
 function prefill(params: URLSearchParams, fields: Record<string, FieldMeta>) {
-  const values: Record<string, unknown> = {};
+  const values: Values = {};
   for (const [key, value] of params.entries()) {
     const field = fields[key.replace(/_display$/, "")];
     if (!field) continue;
@@ -98,198 +87,373 @@ function prefill(params: URLSearchParams, fields: Record<string, FieldMeta>) {
   return values;
 }
 
-// Any record type's form: fields, sections, rows, status and permissions
-// all come from the server.
+// The old DocType's layout, or one section of everything when there is none.
+function layoutOf(meta: Meta, names: string[]): { label: string; sections: LayoutSection[] }[] {
+  if (meta.layout?.tabs.length) return meta.layout.tabs;
+  if (meta.fieldsets) return [{ label: "", sections: meta.fieldsets.map((set) => ({ label: set.title, columns: [{ fields: set.fields }] })) }];
+  return [
+    {
+      label: "",
+      sections: [
+        { columns: [{ fields: names.filter((name) => !isTable(meta.fields[name])) }] },
+        ...names.filter((name) => isTable(meta.fields[name])).map((name) => ({ columns: [{ fields: [name] }] })),
+      ],
+    },
+  ];
+}
+
+function Section({ section, children, hasError }: { section: LayoutSection; children: React.ReactNode; hasError: boolean }) {
+  const [collapsed, setCollapsed] = useState(!!section.collapsible && !hasError);
+  return (
+    <div className={`row form-section card-section${section.hide_border ? " hide-border" : ""}${collapsed ? " collapsed" : ""}`}>
+      {section.label && (
+        <div className={`section-head${section.collapsible ? " collapsible" : ""}${collapsed ? " collapsed" : ""}`}
+          role={section.collapsible ? "button" : undefined} onClick={() => section.collapsible && setCollapsed(!collapsed)}>
+          {section.label}
+          <span className="ml-2 collapse-indicator mb-1">
+            {section.collapsible && <Icon name={collapsed ? "es-line-down" : "es-line-up"} size="sm" />}
+          </span>
+        </div>
+      )}
+      {section.description && <div className="col-sm-12 form-section-description">{section.description}</div>}
+      <div className={`section-body${collapsed ? " hide" : ""}`}>{children}</div>
+    </div>
+  );
+}
+
 export default function RecordForm() {
   const { resource, id } = useParams<{ resource: string; id: string }>();
   const isNew = id === "new";
   const router = useRouter();
   const params = useSearchParams();
-  const justSaved = params.get("saved") === "1";
   const { meta, error: metaError } = useMeta(resource);
-  const [row, setRow] = useState<Record_ | null>(isNew ? {} : null);
-  const [tables, setTables] = useState<Record<string, TableRow[]>>({});
+  const [record, setRecord] = useState<Record_ | null>(isNew ? {} : null);
+  // What the person has typed; until then the record (or a new one's defaults).
+  const [edited, setEdited] = useState<Values | null>(null);
+  const [tables, setTables] = useState<Record<string, GridRow[]>>({});
+  const [dirty, setDirty] = useState(false);
   const [version, setVersion] = useState(0);
-  const [errors, setErrors] = useState<Record<string, string[]>>({});
-  const [message, setMessage] = useState<{ tone: "danger" | "success"; text: string } | null>(justSaved ? { tone: "success", text: "Saved." } : null);
+  const [errors, setErrors] = useState<Record<string, unknown>>({});
+  const [message, setMessage] = useState<string>("");
+  const [alert, setAlert] = useState<{ text: string; colour: string } | null>(params.get("saved") === "1" ? { text: "Saved", colour: "green" } : null);
   const [busy, setBusy] = useState(false);
+  const [tab, setTab] = useState(0);
+  const [confirm, setConfirm] = useState<Step | null>(null);
+  const [reason, setReason] = useState("");
 
-  function load(record: Record_) {
-    setRow(record);
+  const load = useCallback((data: Record_) => {
+    setRecord(data);
+    setEdited(null);
     setTables(
       Object.fromEntries(
-        Object.entries(record)
+        Object.entries(data)
           .filter(([, value]) => Array.isArray(value) && value.every((item) => item && typeof item === "object"))
-          .map(([key, value]) => [key, (value as Record<string, unknown>[]).map((item) => ({ ...item, _key: newKey() }))]),
+          .map(([key, value]) => [key, (value as Values[]).map((item) => ({ ...item, _key: newKey() }))]),
       ),
     );
+    setDirty(false);
     setVersion((current) => current + 1);
-  }
+  }, []);
 
   useEffect(() => {
-    if (!isNew) api<Record_>(`${resource}/${id}`).then(load).catch(() => setMessage({ tone: "danger", text: "This record could not be loaded." }));
-  }, [resource, id, isNew]);
+    if (!isNew) api<Record_>(`${resource}/${id}`).then(load).catch(() => setMessage("This record could not be loaded."));
+  }, [resource, id, isNew, load]);
 
-  if (metaError) return <Notice>{metaError}</Notice>;
-  if (!meta || !row) return message ? <Notice>{message.text}</Notice> : <p className="text-muted" role="status">Loading…</p>;
-
-  const canWrite = isNew ? meta.can_write : (row.can_write ?? meta.can_write);
   // A new record starts from the model's defaults, such as Is active ticked.
-  const values: Record_ = isNew
-    ? { ...Object.fromEntries(Object.entries(meta.fields).filter(([, field]) => field.default !== undefined).map(([name, field]) => [name, field.default])), ...meta.new_options, ...prefill(params, meta.fields), ...row }
-    : row;
-  const names = Object.keys(meta.fields).filter((name) => !HIDDEN.has(name) && !(isNew && meta.fields[name].read_only));
-  const sections = meta.fieldsets ?? [
-    { title: "", fields: names.filter((name) => !isTable(meta.fields[name])) },
-    ...names.filter((name) => isTable(meta.fields[name])).map((name) => ({ title: meta.fields[name].label, fields: [name] })),
-  ];
+  const values: Values = useMemo(
+    () =>
+      edited ??
+      (isNew && meta
+        ? {
+            ...Object.fromEntries(Object.entries(meta.fields).filter(([, field]) => field.default !== undefined).map(([name, field]) => [name, field.default])),
+            ...meta.new_options,
+            ...prefill(params, meta.fields),
+          }
+        : (record ?? {})),
+    [edited, isNew, meta, params, record],
+  );
 
-  async function save(event: React.FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    const form = new FormData(event.currentTarget);
-    const hasFile = [...form.values()].some((value) => value instanceof File && value.size > 0);
-    let body: FormData | Record<string, unknown>;
-    if (hasFile) {
-      for (const [name, field] of Object.entries(meta!.fields)) {
-        if (field.type === "boolean" && !field.read_only) form.set(name, form.has(name) ? "true" : "false");
-        const file = form.get(name);
-        if (file instanceof File && file.size === 0) form.delete(name);
-      }
-      body = form;
-    } else {
-      body = readForm(form, meta!.fields);
-      for (const [name, rows] of Object.entries(tables)) {
-        if (meta!.fields[name] && !meta!.fields[name].read_only) body[name] = rows.map(({ _key, ...rest }) => (void _key, rest));
-      }
+  const doctype = meta?.layout?.doctype ?? labelOf(resource) ?? meta?.title ?? "";
+  const moduleName = meta?.layout?.module;
+  const titleField = meta?.layout?.title_field;
+  const title = isNew ? `New ${doctype}` : String((titleField && values[titleField]) || record?.display || "");
+  useCrumbs([
+    ...(moduleName ? [{ label: moduleName, href: `/workspace/${slug(moduleName)}` }] : []),
+    { label: doctype, href: `/${resource}` },
+    ...(isNew ? [] : [{ label: String(record?.code ?? record?.display ?? id) }]),
+  ]);
+
+  const save = useCallback(async () => {
+    if (!meta) return;
+    const files = Object.entries(values).filter(([, value]) => value instanceof File);
+    let payload: FormData | Record<string, unknown> = body(values, meta.fields, tables);
+    if (files.length) {
+      const form = new FormData();
+      for (const [key, value] of Object.entries(payload)) if (!Array.isArray(value)) form.set(key, value === null ? "" : String(value));
+      for (const [key, file] of files) form.set(key, file as File);
+      payload = form;
     }
     setBusy(true);
-    setMessage(null);
+    setMessage("");
     setErrors({});
     try {
-      const saved = await api<Record_>(isNew ? resource : `${resource}/${id}`, { method: isNew ? "POST" : "PATCH", body });
+      const saved = await api<Record_>(isNew ? resource : `${resource}/${id}`, { method: isNew ? "POST" : "PATCH", body: payload });
       if (isNew) return router.replace(`/${resource}/${saved.id}?saved=1`);
       load(saved);
-      setMessage({ tone: "success", text: "Saved." });
+      setAlert({ text: "Saved", colour: "green" });
     } catch (failure) {
       if (!(failure instanceof ApiError)) throw failure;
       setErrors(failure.fields);
-      setMessage({ tone: "danger", text: failure.message });
+      setMessage(failure.message);
     } finally {
       setBusy(false);
     }
-  }
+  }, [meta, values, tables, isNew, resource, id, router, load]);
 
-  async function post(path: string, body: Record<string, unknown> = {}) {
+  // Ctrl + S saves, as in Frappe.
+  useEffect(() => {
+    const key = (event: KeyboardEvent) => {
+      if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "s") {
+        event.preventDefault();
+        if (dirty || isNew) save();
+      }
+    };
+    document.addEventListener("keydown", key);
+    return () => document.removeEventListener("keydown", key);
+  }, [dirty, isNew, save]);
+
+  async function post(path: string, payload: Record<string, unknown> = {}, done?: string) {
     setBusy(true);
-    setMessage(null);
+    setMessage("");
     try {
-      const result = await api<Record_ & { redirect?: string }>(`${resource}/${id}/${path}`, { method: "POST", body });
-      if (result.redirect) return router.push(result.redirect);
+      const result = await api<Record_ & { redirect?: string }>(`${resource}/${id}/${path}`, { method: "POST", body: payload });
+      if (result.redirect) {
+        setAlert({ text: done ?? "Done", colour: "green" });
+        return router.push(result.redirect);
+      }
       load(result);
-      setMessage({ tone: "success", text: "Done." });
+      setAlert({ text: done ?? "Done", colour: "green" });
     } catch (failure) {
-      setMessage({ tone: "danger", text: failure instanceof ApiError ? Object.values(failure.fields)[0]?.[0] ?? failure.message : "Could not do that." });
+      setMessage(failure instanceof ApiError ? (Object.values(failure.fields)[0] as string[] | undefined)?.[0] ?? failure.message : "Could not do that.");
     } finally {
       setBusy(false);
+      setConfirm(null);
+      setReason("");
     }
   }
 
   async function remove() {
-    if (!window.confirm(`Delete ${row!.display}? This cannot be undone.`)) return;
+    if (!window.confirm(`Permanently delete ${title}?`)) return;
     try {
       await api(`${resource}/${id}`, { method: "DELETE" });
       router.replace(`/${resource}`);
     } catch (failure) {
-      setMessage({ tone: "danger", text: failure instanceof ApiError ? failure.message : "Could not delete." });
+      setMessage(failure instanceof ApiError ? failure.message : "Could not delete.");
     }
   }
 
-  const title = isNew ? `New ${(labelOf(resource) ?? meta.title).replace(/s$/, "").replace(/^My /, "")}` : String(row.display ?? "");
+  if (metaError) return <div className="container page-body"><div className="form-message red"><div>{metaError}</div></div></div>;
+  if (!meta || !record) return message ? <div className="container page-body"><div className="form-message red"><div>{message}</div></div></div> : null;
+
+  const canWrite = isNew ? meta.can_write : (record.can_write ?? meta.can_write);
+  const canMove = !isNew && (record.can_move ?? canWrite);
+  const names = Object.keys(meta.fields).filter((name) => !HIDDEN.has(name) && !(isNew && meta.fields[name].read_only));
+  const tabs = layoutOf(meta, names);
+  const placed = new Set(tabs.flatMap((entry) => entry.sections.flatMap((section) => section.columns.flatMap((column) => column.fields))));
+  // Fields the old DocType did not have still need a place on the form.
+  const extra = names.filter((name) => !placed.has(name));
+  if (extra.length && meta.layout) tabs[tabs.length - 1].sections.push({ columns: [{ fields: extra }] });
+  const helpIcon = doctype === "KNIT 360 Lead";
+  const steps = record.next_steps ?? [];
+  const forward = !dirty ? steps.find((step) => step.is_forward) : undefined;
+  const setField = (name: string, value: unknown, extra_: Values = {}) => {
+    setEdited({ ...values, [name]: value, ...extra_ });
+    setDirty(true);
+  };
+
+  const menu: MenuItem[] = [
+    ...(meta.printable && !isNew ? [{ label: "Print", onClick: () => window.open(`/api/${resource}/${id}/print`, "_blank", "noopener") }] : []),
+    ...(!isNew ? [{ label: "Reload", onClick: () => api<Record_>(`${resource}/${id}`).then(load) }] : []),
+    ...(meta.can_write ? [{ label: `New ${doctype}`, href: `/${resource}/new` }] : []),
+    ...(canWrite && !isNew ? [{ label: "Delete", onClick: remove }] : []),
+  ];
+
+  const customActions = !isNew && canMove && !dirty && (
+    <>
+      {record.actions?.map((action) => (
+        <button key={action.name} className="btn btn-primary ellipsis btn-sm" disabled={busy} onClick={() => post(action.name, {}, `${action.label} done`)}>
+          {action.label}
+        </button>
+      ))}
+      {steps.filter((step) => step !== forward).map((step) => (
+        <button key={step.status} className="btn btn-default ellipsis btn-sm" disabled={busy} onClick={() => (step.locks || step.terminal ? setConfirm(step) : post("transition", { to: step.status }, `Now ${step.status}`))}>
+          {step.status}
+        </button>
+      ))}
+    </>
+  );
+
+  const actions = (
+    <>
+      {meta.printable && !isNew && (
+        <span className="page-icon-group hidden-xs hidden-sm">
+          <a className="text-muted btn btn-default icon-btn" title="Print" href={`/api/${resource}/${id}/print`} target="_blank" rel="noopener">
+            <Icon name="printer" />
+          </a>
+        </span>
+      )}
+      <MenuDropdown items={menu} />
+      {canWrite && (dirty || isNew || !forward) && (
+        <button className="btn btn-primary btn-sm primary-action" disabled={busy} onClick={save}>
+          <span className="hidden-xs">Save</span>
+        </button>
+      )}
+      {forward && canMove && (
+        <button className="btn btn-primary btn-sm primary-action" disabled={busy}
+          onClick={() => (forward.locks || forward.terminal ? setConfirm(forward) : post("transition", { to: forward.status }, `Now ${forward.status}`))}>
+          {forward.status}
+        </button>
+      )}
+    </>
+  );
+
+  const sidebar = !isNew ? (
+    <div className="form-sidebar overlay-sidebar hidden-xs hidden-sm">
+      <ul className="list-unstyled sidebar-menu text-muted">
+        {record.updated_at && (
+          <li className="modified-by">
+            {record.updated_by_display || record.created_by_display || "Someone"} edited this · <When at={record.updated_at} />
+          </li>
+        )}
+        {record.created_at && (
+          <li className="created-by">
+            {record.created_by_display || "Someone"} created this · <When at={record.created_at} />
+          </li>
+        )}
+      </ul>
+    </div>
+  ) : null;
+
+  const endOfLife = !isNew && meta.has_status && !steps.length && !!record.status;
+  const fieldErrors = (name: string) => (Array.isArray(errors[name]) && typeof (errors[name] as unknown[])[0] === "string" ? (errors[name] as string[]) : undefined);
 
   return (
-    <form key={version} onSubmit={save} className="max-w-5xl space-y-5" noValidate>
-      <PageHeader title={title}>
-        {meta.printable && !isNew && (
-          <a href={`/api/${resource}/${id}/print`} target="_blank" rel="noopener"
-            className="inline-flex min-h-10 items-center rounded-md border border-line bg-surface px-4 text-sm font-medium hover:bg-background">
-            Print
-          </a>
-        )}
-        {canWrite && !isNew && <Button type="button" variant="secondary" onClick={remove}>Delete</Button>}
-        {canWrite && <Button type="submit" disabled={busy}>{busy ? "Saving…" : "Save"}</Button>}
-      </PageHeader>
-      {message && <Notice tone={message.tone}>{message.text}</Notice>}
-      {!!row.warnings?.length && (
-        <div role="status" className="rounded-md border border-amber-500 px-3 py-2 text-sm text-amber-700 dark:text-amber-400">
-          {row.warnings.map((warning) => <p key={warning}>Note: {warning}</p>)}
+    <Page route={`Form/${doctype}/${isNew ? "new" : id}`} title={title} indicator={indicatorOf(meta, record, dirty, isNew)}
+      customActions={customActions} actions={actions} sidebar={sidebar}
+      footer={!isNew ? <Timeline key={version} recordType={meta.record_type} recordId={id} refresh={version} typed={helpIcon}
+        created={record.created_at ? { by: record.created_by_display || "Someone", at: record.created_at } : undefined} /> : undefined}>
+      <div className="form-layout" key={version}>
+        <div className="form-message-container">
+          {message && <div className="form-message red"><div>{message}</div></div>}
+          {record.warnings?.map((warning) => <div key={warning} className="form-message yellow"><div>{warning}</div></div>)}
+          {endOfLife && (
+            <div className="form-message blue">
+              <div>This {doctype.replace("KNIT 360 ", "")} has reached the end of its life. Nothing further happens to it.</div>
+            </div>
+          )}
         </div>
-      )}
-      {row.info_panels?.map((panel) => (
-        <Panel key={panel.title} title={panel.title}>
-          <ul className="list-disc space-y-1 pl-5 text-sm">
-            {panel.lines.map((line) => <li key={line}>{line}</li>)}
-          </ul>
-        </Panel>
-      ))}
-
-      {meta.has_status && !isNew && (
-        <Panel>
-          <div className="flex flex-wrap items-center gap-3">
-            <span className="text-sm text-muted">Status</span>
-            <span className="rounded-full bg-brand/10 px-3 py-1 text-sm font-medium text-brand">{row.status}</span>
-            {(row.can_move ?? canWrite) && !!row.allowed_next?.length && (
-              <>
-                <span className="text-sm text-muted">Move to</span>
-                {row.allowed_next.map((to) => (
-                  <Button key={to} type="button" variant="secondary" disabled={busy} onClick={() => post("transition", { to })}>{to}</Button>
-                ))}
-              </>
-            )}
-            {row.actions?.map((action) => (
-              <Button key={action.name} type="button" disabled={busy} onClick={() => post(action.name)}>{action.label}</Button>
+        {tabs.length > 1 && (
+          <div className="form-tabs-list">
+            <ul className="nav form-tabs" id="form-tabs" role="tablist">
+              {tabs.map((entry, index) => (
+                <li key={index} className="nav-item">
+                  <a className={`nav-link${index === tab ? " active" : ""}`} role="tab" aria-selected={index === tab} href="#"
+                    onClick={(event) => {
+                      event.preventDefault();
+                      setTab(index);
+                    }}>
+                    {entry.label || "Details"}
+                  </a>
+                </li>
+              ))}
+            </ul>
+          </div>
+        )}
+        <div className="form-page">
+          <div className={tabs.length > 1 ? "form-tab-content tab-content" : undefined}>
+            {tabs.map((entry, index) => (
+              <div key={index} className={tabs.length > 1 ? `tab-pane fade${index === tab ? " show active" : ""}` : undefined} hidden={tabs.length > 1 && index !== tab}>
+                {entry.sections.map((section, sectionIndex) => {
+                  const columns = section.columns
+                    .map((column) => ({ ...column, fields: column.fields.filter((name) => names.includes(name)) }))
+                    .filter((column) => column.fields.length);
+                  if (!columns.length) return null;
+                  const span = columns.length === 5 ? 20 : Math.floor(12 / Math.max(section.columns.length, 1));
+                  const hasError = columns.some((column) => column.fields.some((name) => errors[name]));
+                  return (
+                    <Section key={`${version}-${sectionIndex}`} section={section} hasError={hasError}>
+                      {columns.map((column, columnIndex) => (
+                        <div key={columnIndex} className={`form-column col-sm-${span}`}>
+                          {column.label && <label className="column-label">{column.label}</label>}
+                          <form onSubmit={(event) => event.preventDefault()}>
+                            {column.fields.map((name) => {
+                              const field = meta.fields[name];
+                              const layoutField = meta.layout?.fields[name];
+                              if (layoutField?.hidden) return null;
+                              if (isTable(field))
+                                return (
+                                  <Grid key={name} name={name} label={layoutField?.label ?? field.label} description={layoutField?.description}
+                                    columns={field.child!.children!} layout={meta.child_layouts[name]} rows={tables[name] ?? []} required={!!layoutField?.reqd}
+                                    onChange={(rows) => {
+                                      setTables({ ...tables, [name]: rows });
+                                      setDirty(true);
+                                    }}
+                                    readOnly={!canWrite} errors={errors[name]} />
+                                );
+                              return (
+                                <Control key={name} name={name} field={field} layoutField={layoutField} values={values} onChange={setField}
+                                  readOnly={!canWrite} errors={fieldErrors(name)} helpIcon={helpIcon && fieldtype(field, layoutField) !== "Table"} />
+                              );
+                            })}
+                          </form>
+                        </div>
+                      ))}
+                    </Section>
+                  );
+                })}
+              </div>
             ))}
           </div>
-        </Panel>
-      )}
-
-      {sections.map((section) => (
-        <Panel key={section.title || "fields"} title={section.title || undefined}>
-          <fieldset disabled={!canWrite} className="grid gap-4 sm:grid-cols-2">
-            {section.fields.filter((name) => names.includes(name)).map((name) => {
-              const field = meta.fields[name];
-              if (isTable(field))
-                return (
-                  <div key={name} className="sm:col-span-2">
-                    <TableEditor name={name} label={field.label} columns={field.child!.children!} rows={tables[name] ?? []}
-                      onChange={(rows) => setTables({ ...tables, [name]: rows })} disabled={!canWrite} errors={errors[name]} />
-                    {Array.isArray(errors[name]) && typeof errors[name][0] === "string" && (
-                      <p className="mt-1 text-xs text-danger">{errors[name][0]}</p>
-                    )}
-                  </div>
-                );
-              return (
-                <div key={name} className={field.multiline ? "sm:col-span-2" : ""}>
-                  <label htmlFor={name} className="mb-1 block text-sm font-medium">
-                    {field.label}
-                    {field.required && !field.read_only && <span className="text-danger"> *</span>}
-                  </label>
-                  <Control name={name} field={field} row={values} disabled={!canWrite} errors={errors[name]} />
-                  {field.help_text && <p id={`${name}-help`} className="mt-1 text-xs text-muted">{field.help_text}</p>}
-                  {errors[name]?.map((error) => (
-                    <p key={error} id={`${name}-error`} className="mt-1 text-xs text-danger">{error}</p>
-                  ))}
+          {!isNew && record.info_panels?.map((panel) => (
+            <div key={panel.title} className="row form-section card-section">
+              <div className="section-head">{panel.title}</div>
+              <div className="section-body">
+                <div className="form-column col-sm-12">
+                  <ul className="list-unstyled">
+                    {panel.lines.map((line) => <li key={line}>{line}</li>)}
+                  </ul>
                 </div>
-              );
-            })}
-          </fieldset>
-        </Panel>
-      ))}
-
-      {!isNew &&
-        meta.related_lists.map((list) => (
-          <RelatedList key={list.route} {...list} parentId={id} parentDisplay={String(row.display ?? "")} />
-        ))}
-      {!isNew && <Activity recordType={meta.record_type} recordId={id} refresh={version} />}
-    </form>
+              </div>
+            </div>
+          ))}
+          {!isNew && meta.related_lists.map((list) => (
+            <RelatedList key={list.route} {...list} parentId={id} parentDisplay={String(record.display ?? "")} />
+          ))}
+        </div>
+      </div>
+      {confirm && (
+        confirm.terminal ? (
+          <Dialog title={`Move to ${confirm.status}?`} primary={`Move to ${confirm.status}`} busy={busy}
+            onPrimary={() => post("transition", { to: confirm.status, reason }, `Now ${confirm.status}`)} onClose={() => setConfirm(null)}>
+            <div className="frappe-control" data-fieldtype="Small Text" data-fieldname="reason">
+              <div className="form-group">
+                <div className="clearfix"><label className="control-label" htmlFor="move-reason">Reason (optional)</label></div>
+                <div className="control-input-wrapper">
+                  <div className="control-input">
+                    <textarea id="move-reason" className="input-with-feedback form-control" style={{ height: 150 }} value={reason} onChange={(event) => setReason(event.target.value)} />
+                  </div>
+                  <p className="help-box small text-muted">Recorded against this change in the status history.</p>
+                </div>
+              </div>
+            </div>
+          </Dialog>
+        ) : (
+          <Dialog title="Confirm" primary="Yes" secondary="No" busy={busy} onPrimary={() => post("transition", { to: confirm.status }, `Now ${confirm.status}`)} onClose={() => setConfirm(null)}>
+            <div className="frappe-confirm-message">Move this to {confirm.status}? Its lines can no longer be changed after this.</div>
+          </Dialog>
+        )
+      )}
+      {alert && <Alert message={alert.text} colour={alert.colour} onClose={() => setAlert(null)} />}
+    </Page>
   );
 }

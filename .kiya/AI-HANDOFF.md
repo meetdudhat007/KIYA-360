@@ -2,6 +2,13 @@
 
 # KIYA 360 — AI Handoff
 
+## Update — 10 December 2026, UI parity (read this first)
+
+- GitHub `main` is the Frappe build again (commit c82f053; its tree is the last Frappe version 142c5cc plus the 5 November records). The Django + Next.js version is on `rebuild-django-nextjs`.
+- The Django screens are being made the same as the Frappe build (`DEC-066`). Progress and what is left: `docs/rebuild/04-ui-parity.md` (Progress table). Next: lead person blocks and access dropdowns (C2, C3), tasks panel and My Tasks (C5, S7), lead list cells and filter bar (C7–C9), List Settings (L2), Business Status Log (O3), email (O1).
+- To compare side by side: the old site runs in Docker at http://knit360.localhost:8000 (needs `backend/knit360_core` extracted from 142c5cc, git-excluded); run the new one with the `backend-8001` and `frontend-8001` launch configurations (http://localhost:3001).
+- After changing an old DocType's layout source, rerun `manage.py import_frappe_layout backend/knit360_core/knit360_core`.
+
 ## Update — 10 December 2026 (read this first)
 
 - **Dockerized & production-hardened (local changes, not pushed):** audited and hardened all Dockerfiles, Compose stacks, and the scheduler:

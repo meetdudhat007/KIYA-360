@@ -1,9 +1,12 @@
 "use client";
 
-// The search bar: any document by its number, part of it, or what is on it.
+// The navbar search (Frappe's awesomebar, ui/toolbar/awesome_bar.js): any
+// document by its number, part of it, or what is on it. Results render as
+// Frappe's awesomplete list: the label, and the description below it.
 
 import { useRouter } from "next/navigation";
-import { useEffect, useId, useRef, useState } from "react";
+import { useEffect, useState } from "react";
+import { Icon } from "@/components/frappe/icon";
 import { api } from "@/lib/api";
 
 type Result = { label: string; description: string; route: string };
@@ -13,9 +16,7 @@ export function SearchBox() {
   const [text, setText] = useState("");
   const [results, setResults] = useState<Result[]>([]);
   const [open, setOpen] = useState(false);
-  const [active, setActive] = useState(0);
-  const box = useRef<HTMLDivElement>(null);
-  const listId = useId();
+  const [active, setActive] = useState(-1);
 
   useEffect(() => {
     const query = text.trim();
@@ -24,13 +25,25 @@ export function SearchBox() {
       api<{ results: Result[] }>(`search?q=${encodeURIComponent(query)}`)
         .then((data) => {
           setResults(data.results);
-          setActive(0);
+          setActive(data.results.length ? 0 : -1);
           setOpen(true);
         })
         .catch(() => undefined);
     }, 250);
     return () => clearTimeout(timer);
   }, [text]);
+
+  // Ctrl + G focuses the bar, as the placeholder says.
+  useEffect(() => {
+    const focus = (event: KeyboardEvent) => {
+      if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "g") {
+        event.preventDefault();
+        document.getElementById("navbar-search")?.focus();
+      }
+    };
+    document.addEventListener("keydown", focus);
+    return () => document.removeEventListener("keydown", focus);
+  }, []);
 
   function go(result: Result | undefined) {
     if (!result) return;
@@ -41,54 +54,65 @@ export function SearchBox() {
   }
 
   return (
-    <div ref={box} className="relative w-full max-w-md" onBlur={(event) => !box.current?.contains(event.relatedTarget as Node) && setOpen(false)}>
-      <input
-        type="search"
-        role="combobox"
-        aria-label="Search documents"
-        aria-expanded={open}
-        aria-controls={listId}
-        aria-activedescendant={open && results[active] ? `${listId}-${active}` : undefined}
-        placeholder="Search by number, name, item…"
-        value={text}
-        onChange={(event) => {
-          setText(event.target.value);
-          if (!event.target.value.trim()) {
-            setResults([]);
-            setOpen(false);
-          }
-        }}
-        onFocus={() => results.length && setOpen(true)}
-        onKeyDown={(event) => {
-          if (event.key === "ArrowDown") setActive((index) => Math.min(index + 1, results.length - 1));
-          else if (event.key === "ArrowUp") setActive((index) => Math.max(index - 1, 0));
-          else if (event.key === "Enter") go(results[active]);
-          else if (event.key === "Escape") setOpen(false);
-          else return;
-          event.preventDefault();
-        }}
-        className="min-h-10 w-full rounded-md border border-line bg-surface px-3 text-sm"
-      />
-      {open && (
-        <ul id={listId} role="listbox" className="absolute left-0 right-0 z-20 mt-1 max-h-96 overflow-auto rounded-md border border-line bg-surface shadow-lg">
-          {results.length === 0 && <li className="px-3 py-3 text-sm text-muted">Nothing found.</li>}
+    <div className="input-group search-bar text-muted">
+      <div className="awesomplete">
+        <input
+          id="navbar-search"
+          type="text"
+          className="form-control"
+          placeholder="Search or type a command (Ctrl + G)"
+          aria-haspopup="true"
+          autoComplete="off"
+          role="combobox"
+          aria-expanded={open}
+          aria-owns="awesomplete_list_1"
+          aria-controls="awesomplete_list_1"
+          aria-activedescendant={open && active >= 0 ? `awesomplete_list_1_item_${active}` : undefined}
+          value={text}
+          onChange={(event) => {
+            setText(event.target.value);
+            if (!event.target.value.trim()) {
+              setResults([]);
+              setOpen(false);
+            }
+          }}
+          onFocus={() => results.length && setOpen(true)}
+          onBlur={() => setOpen(false)}
+          onKeyDown={(event) => {
+            if (event.key === "ArrowDown") setActive((index) => Math.min(index + 1, results.length - 1));
+            else if (event.key === "ArrowUp") setActive((index) => Math.max(index - 1, 0));
+            else if (event.key === "Enter") go(results[active]);
+            else if (event.key === "Escape") setOpen(false);
+            else return;
+            event.preventDefault();
+          }}
+        />
+        <ul role="listbox" id="awesomplete_list_1" hidden={!open || !results.length}>
           {results.map((result, index) => (
-            <li
-              key={result.route}
-              id={`${listId}-${index}`}
-              role="option"
-              aria-selected={index === active}
-              tabIndex={-1}
-              onMouseDown={(event) => event.preventDefault()}
-              onClick={() => go(result)}
-              className="cursor-pointer border-b border-line px-3 py-2 text-sm last:border-0 aria-selected:bg-brand/10"
-            >
-              <span className="block font-medium">{result.label}</span>
-              <span className="block text-xs text-muted">{result.description}</span>
+            <li key={result.route} id={`awesomplete_list_1_item_${index}`} role="option" aria-selected={index === active}
+              onMouseDown={(event) => {
+                event.preventDefault();
+                go(result);
+              }}>
+              <a style={{ fontWeight: "normal" }} href={result.route} onClick={(event) => event.preventDefault()}>
+                <span>{result.label}</span>
+                {result.description && result.description !== result.label && (
+                  <>
+                    <br />
+                    <span className="text-muted ellipsis">{result.description}</span>
+                  </>
+                )}
+              </a>
             </li>
           ))}
         </ul>
-      )}
+        <span className="visually-hidden" role="status" aria-live="assertive" aria-relevant="additions">
+          {open ? `${results.length} results found` : ""}
+        </span>
+      </div>
+      <span className="search-icon">
+        <Icon name="search" />
+      </span>
     </div>
   );
 }

@@ -15,8 +15,10 @@ fields a record type can have:
   are private to some people, such as leads.
 """
 
+import json
 from copy import copy
 from functools import cache
+from pathlib import Path
 
 from django.core.exceptions import PermissionDenied as ModelPermissionDenied
 from django.core.exceptions import ValidationError as ModelValidationError
@@ -92,6 +94,7 @@ class RecordSerializer(serializers.ModelSerializer):
                 data[f"{field.name}_display"] = str(target) if target is not None else None
         if isinstance(instance, lifecycle.StatusRecord):
             data["allowed_next"] = instance.allowed_next()
+            data["next_steps"] = next_steps(instance)
         if hasattr(instance, "field_options"):
             data.update({f"{name}_options": options for name, options in instance.field_options().items()})
         user = getattr(self.context.get("request"), "user", None)
@@ -200,7 +203,8 @@ def serializer_for(model_class):
 
 class Pages(PageNumberPagination):
     page_size_query_param = "page_size"
-    max_page_size = 100
+    # Frappe's list offers 20, 100, 500 and 2500 rows a page.
+    max_page_size = 2500
 
 
 class FieldFilter(filters.BaseFilterBackend):
@@ -212,6 +216,33 @@ class FieldFilter(filters.BaseFilterBackend):
         }
         wanted = {key: value for key, value in request.query_params.items() if key in names}
         return queryset.filter(**wanted) if wanted else queryset
+
+
+def next_steps(record):
+    """The status buttons, as the old engine's next_steps gave them: whether a
+    move locks the record, ends its life, or is the ordinary next step."""
+    flow = (frappe_layouts().get(record._meta.label_lower) or {}).get("status_flow") or {}
+    path = flow.get("happy_path") or []
+    allowed = record.allowed_next()
+    forward = None
+    if record.status in path and path.index(record.status) + 1 < len(path):
+        forward = path[path.index(record.status) + 1]
+    return [
+        {
+            "status": target,
+            "locks": target in (flow.get("locking") or []),
+            "terminal": not record.lifecycle.allowed_next(target),
+            "is_forward": target == forward,
+        }
+        for target in allowed
+    ]
+
+
+@cache
+def frappe_layouts():
+    """Form and list layouts copied from the Frappe build (import_frappe_layout)."""
+    path = Path(__file__).with_name("frappe_layout.json")
+    return json.loads(path.read_text(encoding="utf-8"))["layouts"] if path.exists() else {}
 
 
 class KnitMetadata(SimpleMetadata):
@@ -229,6 +260,15 @@ class KnitMetadata(SimpleMetadata):
             title=getattr(view, "title", data.get("name")),
             list_display=list(getattr(view, "list_display", ())),
             fieldsets=getattr(view, "fieldsets", None),
+            layout=(layout := frappe_layouts().get(model._meta.label_lower)),
+            # A child table's grid shows the columns its own DocType listed.
+            child_layouts={
+                name: child
+                for name, field in ((layout or {}).get("fields") or {}).items()
+                if field.get("fieldtype") == "Table"
+                for child in [next((entry for entry in frappe_layouts().values() if entry["doctype"] == field.get("options")), None)]
+                if child
+            },
             searchable=bool(getattr(view, "search_fields", ())),
             # Fields the list offers as dropdown filters, and lists of
             # related records shown inside the form (a lead's tasks).
@@ -314,6 +354,21 @@ class RecordViewSet(viewsets.ModelViewSet):
         except models.ProtectedError:
             raise exceptions.ValidationError({"non_field_errors": ["Other records use this one, so it cannot be deleted."]})
 
+    @action(detail=False, methods=["get"], url_path="group-by")
+    def group_by(self, request):
+        """The list sidebar's "Assigned To" and "Created By" counts (Frappe's group-by sidebar)."""
+        model = self.queryset.model
+        field = request.query_params.get("field")
+        allowed = {"created_by", "assigned_to"} & {f.name for f in model._meta.concrete_fields}
+        if field not in allowed:
+            raise exceptions.NotFound("This list cannot be grouped by that.")
+        counts = (self.filter_queryset(self.get_queryset()).exclude(**{f"{field}__isnull": True})
+                  .values(field).annotate(count=models.Count("id")).order_by("-count"))
+        target = model._meta.get_field(field).related_model
+        names = {row.pk: (row.get_full_name() if hasattr(row, "get_full_name") else "") or str(row)
+                 for row in target.objects.filter(pk__in=[c[field] for c in counts])}
+        return Response([{"value": c[field], "label": names.get(c[field], str(c[field])), "count": c["count"]} for c in counts])
+
     #: A function from a record to its printed HTML (sales.printing), if any.
     printer = None
 
@@ -336,7 +391,7 @@ class RecordViewSet(viewsets.ModelViewSet):
         if not isinstance(record, lifecycle.StatusRecord):
             raise exceptions.NotFound("This record has no status.")
         try:
-            lifecycle.transition(record, request.data.get("to"), request.user)
+            lifecycle.transition(record, request.data.get("to"), request.user, request.data.get("reason") or "")
         except (ModelValidationError, ModelPermissionDenied) as error:
             raise as_api_error(error)
         return Response(self.get_serializer(record).data)

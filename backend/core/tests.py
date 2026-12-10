@@ -239,3 +239,43 @@ class SchedulerLock(APITestCase):
         finally:
             second.close()
             release_scheduler_lock()
+
+
+class FrappeLayout(APITestCase):
+    """DEC-066: the screens draw the Frappe build's workspaces, layouts and status buttons."""
+
+    def setUp(self):
+        self.company = Company.objects.create(company_name="Kelvin Test Co")
+        self.user, self.api = person("admin@example.com", SYSTEM_MANAGER)
+
+    def test_workspaces_follow_the_old_desk(self):
+        pages = self.api.get("/api/desk", {"workspace": "CRM"}).json()["workspaces"]
+        labels = [page["label"] for page in pages]
+        self.assertEqual(labels[:3], ["KNIT 360", "Platform", "CRM"])
+        crm = next(page for page in pages if page["label"] == "CRM")
+        self.assertEqual([s["label"] for s in crm["shortcuts"]], ["Lead", "Opportunity", "Customer"])
+        self.assertEqual([c["name"] for c in crm["number_cards"]], ["Open Leads", "Open Opportunities", "Pipeline Value"])
+        self.assertEqual([c["name"] for c in crm["charts"]], ["Leads by Status", "Opportunity Value by Status"])
+
+    def test_form_layout_and_status_steps(self):
+        meta = self.api.options("/api/leads").json()
+        self.assertEqual(meta["layout"]["doctype"], "KNIT 360 Lead")
+        self.assertEqual(meta["layout"]["title_field"], "organization_name")
+        sections = [s.get("label") for s in meta["layout"]["tabs"][0]["sections"]]
+        self.assertIn("Organization Information", sections)
+
+        from crm.models import Lead
+
+        lead = Lead.objects.create(organization_name="A V Foundry", company=self.company)
+        steps = self.api.get(f"/api/leads/{lead.pk}").json()["next_steps"]
+        forward = [step["status"] for step in steps if step["is_forward"]]
+        self.assertEqual(forward, ["Initial Contact"])
+        self.assertTrue(all(step["terminal"] for step in steps if step["status"] in ("Lost", "Not Qualified")))
+
+    def test_list_sidebar_counts_by_creator(self):
+        from crm.models import Customer
+
+        Customer.objects.create(customer_name="A V Foundry", company=self.company, created_by=self.user)
+        counts = self.api.get("/api/customers/group-by", {"field": "created_by"}).json()
+        self.assertEqual(counts, [{"value": self.user.pk, "label": self.user.get_full_name() or str(self.user), "count": 1}])
+        self.assertEqual(self.api.get("/api/customers/group-by", {"field": "company"}).status_code, 404)

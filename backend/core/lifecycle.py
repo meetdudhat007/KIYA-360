@@ -40,7 +40,7 @@ class StatusRecord(models.Model):
         """Hook for what a move does besides changing the status."""
 
 
-def transition(record, target, user):
+def transition(record, target, user, reason=""):
     from .models import StatusLog
 
     if target not in record.lifecycle.states:
@@ -59,6 +59,7 @@ def transition(record, target, user):
         record.updated_by = user
         record.save()
         StatusLog.objects.create(
-            record_type=record._meta.label_lower, record_id=record.pk, from_status=old, to_status=target, user=user
+            record_type=record._meta.label_lower, record_id=record.pk, from_status=old, to_status=target, user=user,
+            reason=reason or "",
         )
     return record

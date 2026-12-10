@@ -39,6 +39,8 @@ class StatusLog(models.Model):
     to_status = models.CharField(max_length=60)
     user = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, on_delete=models.SET_NULL, related_name="+")
     at = models.DateTimeField(auto_now_add=True)
+    #: Why, for a move that ends the record's life (asked by the status button).
+    reason = models.TextField(blank=True)
 
     class Meta:
         ordering = ["at", "id"]
