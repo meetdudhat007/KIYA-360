@@ -191,3 +191,51 @@ class Lifecycles(APITestCase):
         for bad in ("Not A Status", Enquiry.lifecycle.initial):
             with self.assertRaises(ValidationError):
                 transition(enquiry, bad, user)
+
+
+class SchedulerLock(APITestCase):
+    def test_duplicate_scheduler_exits_without_running_jobs_when_locked(self):
+        from io import StringIO
+        from unittest.mock import patch
+
+        from django.core.management import call_command
+
+        err = StringIO()
+        with patch("core.management.commands.run_scheduler.acquire_scheduler_lock", return_value=False):
+            with patch("core.management.commands.run_scheduler.run_once") as run_once:
+                call_command("run_scheduler", once=True, stderr=err)
+        run_once.assert_not_called()
+        self.assertIn("Another scheduler instance already holds the lock", err.getvalue())
+
+    def test_mysql_advisory_lock_prevents_a_second_connection_from_acquiring(self):
+        import MySQLdb
+        from django.conf import settings
+        from django.db import connection
+
+        from core.management.commands.run_scheduler import (
+            acquire_scheduler_lock,
+            ensure_scheduler_lock,
+            release_scheduler_lock,
+            scheduler_lock_name,
+        )
+
+        if connection.vendor != "mysql":
+            self.skipTest("MySQL advisory lock test requires MySQL")
+
+        self.assertTrue(acquire_scheduler_lock())
+        self.assertTrue(ensure_scheduler_lock())
+        db = settings.DATABASES["default"]
+        second = MySQLdb.connect(
+            host=db["HOST"],
+            port=int(db["PORT"] or 3306),
+            user=db["USER"],
+            passwd=db["PASSWORD"],
+            db=db["NAME"],
+        )
+        try:
+            with second.cursor() as cur:
+                cur.execute("SELECT GET_LOCK(%s, 0)", [scheduler_lock_name()])
+                self.assertEqual(cur.fetchone()[0], 0)
+        finally:
+            second.close()
+            release_scheduler_lock()

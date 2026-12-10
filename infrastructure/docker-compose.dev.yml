@@ -1,14 +1,43 @@
-# The MySQL server KNIT 360 develops against (DEC-063). The Django server and
-# the Next.js app run on the host; see README.md.
-#
-#   docker compose --env-file backend/.env -f infrastructure/docker-compose.dev.yml up -d
+# Development stack for KNIT 360 (DEC-063):
+#   - Full Dockerized dev: docker compose --env-file backend/.env -f infrastructure/docker-compose.dev.yml up -d --build
+#   - MySQL only (host dev): docker compose --env-file backend/.env -f infrastructure/docker-compose.dev.yml up -d mysql
 
 name: knit360-dev
+
+x-logging: &logging
+  driver: json-file
+  options:
+    max-size: "10m"
+    max-file: "3"
+
+x-backend: &backend
+  build: ../backend
+  image: knit360-dev-backend
+  restart: unless-stopped
+  logging: *logging
+  env_file: ../backend/.env
+  environment:
+    DJANGO_DEBUG: ${DJANGO_DEBUG:-1}
+    DJANGO_ALLOWED_HOSTS: ${DJANGO_ALLOWED_HOSTS:-localhost,127.0.0.1,backend}
+    DJANGO_CSRF_TRUSTED_ORIGINS: ${DJANGO_CSRF_TRUSTED_ORIGINS:-http://localhost:3000,http://127.0.0.1:3000}
+    DJANGO_SECURE_COOKIES: "0"
+    DJANGO_BEHIND_PROXY: "0"
+    GUNICORN_WORKERS: ${GUNICORN_WORKERS:-2}
+    DB_HOST: mysql
+    DB_PORT: "3306"
+    DB_NAME: ${DB_NAME:-knit360}
+    DB_USER: ${DB_USER:-root}
+    DB_PASSWORD: ${DB_PASSWORD:?set DB_PASSWORD in backend/.env}
+  networks: [dev]
+  depends_on:
+    mysql:
+      condition: service_healthy
 
 services:
   mysql:
     image: mysql:8.4
     restart: unless-stopped
+    logging: *logging
     environment:
       MYSQL_ROOT_PASSWORD: ${DB_PASSWORD:?set DB_PASSWORD in backend/.env}
       MYSQL_DATABASE: ${DB_NAME:-knit360}
@@ -16,10 +45,60 @@ services:
     ports: ["127.0.0.1:${DB_PORT:-3307}:3306"]
     volumes:
       - mysql-data:/var/lib/mysql
+    networks: [dev]
     healthcheck:
-      test: ["CMD", "mysqladmin", "ping", "-h", "127.0.0.1", "-uroot", "-p${DB_PASSWORD}"]
+      test: ["CMD-SHELL", "mysqladmin ping -h 127.0.0.1 -uroot -p\"$$MYSQL_ROOT_PASSWORD\" --silent"]
       interval: 5s
+      timeout: 5s
       retries: 30
+
+  backend:
+    <<: *backend
+    ports: ["127.0.0.1:8000:8000"]
+    volumes:
+      - static:/app/staticfiles
+      - media:/app/media
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request as u; u.urlopen(u.Request('http://127.0.0.1:8000/api/auth/csrf', headers={'Host': 'localhost'}), timeout=5)"]
+      interval: 10s
+      timeout: 5s
+      start_period: 60s
+      retries: 6
+
+  scheduler:
+    <<: *backend
+    command: ["python", "manage.py", "run_scheduler"]
+    volumes:
+      - media:/app/media
+    depends_on:
+      backend:
+        condition: service_healthy
+
+  frontend:
+    build:
+      context: ../frontend
+      args:
+        BACKEND_URL: http://backend:8000
+    image: knit360-dev-frontend
+    restart: unless-stopped
+    logging: *logging
+    ports: ["127.0.0.1:3000:3000"]
+    networks: [dev]
+    depends_on:
+      backend:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3000/login').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      interval: 10s
+      timeout: 5s
+      start_period: 30s
+      retries: 6
+
+networks:
+  dev:
+    driver: bridge
 
 volumes:
   mysql-data:
+  static:
+  media:

@@ -5,14 +5,21 @@
 
 name: knit360
 
+x-logging: &logging
+  driver: json-file
+  options:
+    max-size: "10m"
+    max-file: "5"
+
 x-backend: &backend
   build: ../../backend
   image: knit360-backend
   restart: unless-stopped
+  logging: *logging
   env_file: .env
   environment:
     DJANGO_DEBUG: "0"
-    DJANGO_ALLOWED_HOSTS: ${SITE_HOST:?set SITE_HOST in .env}
+    DJANGO_ALLOWED_HOSTS: ${SITE_HOST:?set SITE_HOST in .env},backend,127.0.0.1,localhost
     DJANGO_CSRF_TRUSTED_ORIGINS: https://${SITE_HOST}
     DJANGO_SECURE_COOKIES: ${SECURE_COOKIES:-1}
     DJANGO_BEHIND_PROXY: "1"
@@ -28,15 +35,18 @@ services:
   mysql:
     image: mysql:8.4
     restart: unless-stopped
+    logging: *logging
     environment:
       MYSQL_ROOT_PASSWORD: ${DB_PASSWORD:?set DB_PASSWORD in .env}
       MYSQL_DATABASE: knit360
     command: ["--character-set-server=utf8mb4", "--collation-server=utf8mb4_unicode_ci", "--innodb-buffer-pool-size=256M"]
     volumes:
       - mysql-data:/var/lib/mysql
+    networks: [db]
     healthcheck:
       test: ["CMD-SHELL", "mysqladmin ping -h 127.0.0.1 -uroot -p\"$$MYSQL_ROOT_PASSWORD\" --silent"]
       interval: 5s
+      timeout: 5s
       retries: 30
 
   backend:
@@ -44,9 +54,10 @@ services:
     volumes:
       - static:/app/staticfiles
       - media:/app/media
+    networks: [db, app]
     # Healthy once migrations have run and gunicorn answers.
     healthcheck:
-      test: ["CMD", "python", "-c", "import os, urllib.request as u; u.urlopen(u.Request('http://127.0.0.1:8000/api/auth/csrf', headers={'Host': os.environ['DJANGO_ALLOWED_HOSTS']}), timeout=5)"]
+      test: ["CMD", "python", "-c", "import urllib.request as u; u.urlopen(u.Request('http://127.0.0.1:8000/api/auth/csrf', headers={'Host': '127.0.0.1'}), timeout=5)"]
       interval: 10s
       timeout: 6s
       start_period: 900s
@@ -55,18 +66,36 @@ services:
   scheduler:
     <<: *backend
     command: ["python", "manage.py", "run_scheduler"]
+    volumes:
+      - media:/app/media
+    networks: [db]
     depends_on:
       backend:
         condition: service_healthy
 
   frontend:
-    build: ../../frontend
+    build:
+      context: ../../frontend
+      args:
+        BACKEND_URL: http://backend:8000
     image: knit360-frontend
     restart: unless-stopped
+    logging: *logging
+    networks: [app]
+    depends_on:
+      backend:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3000/login').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      interval: 10s
+      timeout: 5s
+      start_period: 30s
+      retries: 6
 
   caddy:
     image: caddy:2.10
     restart: unless-stopped
+    logging: *logging
     ports: ["80:80", "443:443"]
     environment:
       SITE_ADDRESS: ${SITE_ADDRESS:-${SITE_HOST}}
@@ -76,7 +105,22 @@ services:
       - media:/srv/media:ro
       - caddy-data:/data
       - caddy-config:/config
-    depends_on: [backend, frontend]
+    networks: [app, public]
+    depends_on:
+      backend:
+        condition: service_healthy
+      frontend:
+        condition: service_healthy
+
+networks:
+  db:
+    driver: bridge
+    internal: true
+  app:
+    driver: bridge
+    internal: true
+  public:
+    driver: bridge
 
 volumes:
   mysql-data:
