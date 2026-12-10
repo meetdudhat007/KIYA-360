@@ -1,0 +1,54 @@
+<!doctype html>
+{% comment %}
+  The plain layout (DEC-038), for the delivery note -- which carries no money
+  at all -- and the credit note.
+{% endcomment %}
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>{{ doc.code }}</title>
+<style>
+  @page { size: A4; margin: 15mm; }
+  body { margin: 0; font-family: Georgia, "Times New Roman", serif; color: #111; font-size: 11pt; line-height: 1.45; }
+  .company { border-bottom: 1.5px solid #111; padding-bottom: 10px; margin-bottom: 14px; }
+  .company .name { font-size: 16pt; letter-spacing: 1px; }
+  .company .detail { font-size: 9pt; color: #444; }
+  .head { display: flex; justify-content: space-between; border-bottom: 1.5px solid #111; padding-bottom: 8px; margin-bottom: 18px; }
+  h1 { font-size: 17pt; letter-spacing: 3px; margin: 0; }
+  .label { font-size: 8pt; letter-spacing: 1.4px; text-transform: uppercase; color: #666; font-family: Arial, sans-serif; }
+  .parties { display: flex; justify-content: space-between; gap: 36px; margin-bottom: 20px; }
+  table { width: 100%; border-collapse: collapse; }
+  th { font-size: 8pt; letter-spacing: 1.2px; text-transform: uppercase; color: #666; font-family: Arial, sans-serif;
+       font-weight: normal; border-bottom: 1px solid #111; padding: 6px 8px; text-align: left; }
+  td { padding: 7px 8px; border-bottom: 1px solid #ddd; vertical-align: top; }
+  .num { text-align: right; } .desc { color: #444; font-size: 10pt; }
+  .totals { width: 54%; margin-left: auto; } .totals td { border: 0; }
+  .totals tr:last-child td { border-top: 1px solid #111; border-bottom: 2.5px double #111; font-size: 12pt; }
+  .sign { margin-top: 44px; display: flex; justify-content: space-between; }
+  .sign div { width: 44%; border-top: 1px solid #111; margin-top: 40px; padding-top: 5px; }
+  .noprint { margin: 8px 0; text-align: right; } @media print { .noprint { display: none; } }
+</style>
+</head>
+<body>
+<div class="noprint"><button onclick="window.print()">Print or save as PDF</button></div>
+<div class="company">
+  <div class="name">{{ seller.name }}</div>
+  <div class="detail">{{ seller.address }}{% if seller.phone %} · {{ seller.phone }}{% endif %}{% if seller.email %} · {{ seller.email }}{% endif %}{% if seller.gstin %} · GSTIN {{ seller.gstin }}{% endif %}</div>
+</div>
+<div class="head"><h1>{{ heading }}</h1><div>{{ doc.code }}</div></div>
+<div class="parties">
+  <div><div class="label">{{ party_label }}</div><div>{{ party.customer_name }}</div><div>{{ party.address|linebreaksbr }}</div></div>
+  <div><table>{% for label, value in facts %}<tr><td style="border:0;color:#666;padding:1px 14px 1px 0">{{ label }}</td><td style="border:0;padding:1px 0;text-align:right">{{ value }}</td></tr>{% endfor %}</table></div>
+</div>
+<table>
+  <thead><tr><th>#</th><th>Item</th><th class="num">Qty</th>{% if money %}<th class="num">Rate</th><th class="num">Amount</th>{% else %}<th>Serial numbers</th>{% endif %}</tr></thead>
+  <tbody>{% for row in rows %}<tr><td>{{ forloop.counter }}</td><td>{{ row.name }}{% for point in row.points %}<div class="desc">{{ point }}</div>{% endfor %}</td>
+    <td class="num">{{ row.qty }}</td>{% if money %}<td class="num">{{ row.rate }}</td><td class="num">{{ row.amount }}</td>{% else %}<td>{{ row.serials }}</td>{% endif %}</tr>{% endfor %}</tbody>
+</table>
+{% if money %}
+<table class="totals">{% for label, amount in totals %}<tr><td>{{ label }}</td><td class="num">{{ amount }}</td></tr>{% endfor %}</table>
+<p><span class="label">Amount in words</span><br>{{ words }}</p>
+{% endif %}
+<div class="sign"><div>{{ party.customer_name }}</div><div>For {{ seller.name }}</div></div>
+</body>
+</html>

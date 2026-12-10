@@ -14,7 +14,7 @@ AI scope is limited to BRD-level AI Insights, Predictive Analytics, Process Auto
 
 ## Current State
 
-Phases 0 and 1 are complete and implementation exists: `backend/knit360_core`, on Frappe v15. The current record is `docs/PROJECT-STATE.md`, section "Implementation State", and the top of `.kiya/AI-HANDOFF.md`.
+Phases 0 and 1 are complete and implementation exists on `main`: `backend/` on Django 5.2 + Django REST Framework + MySQL 8.4, and `frontend/` on Next.js 16 (`DEC-063`..`DEC-065`), replacing the earlier Frappe v15 build (preserved in git history at commit `142c5cc`). The current record is `docs/PROJECT-STATE.md`, section "Rebuild — 18 November 2026", and the top of `.kiya/AI-HANDOFF.md`.
 
 The project remains requirements-first, evidence-based, traceable, cross-module aware, and explicit about uncertainty.
 
@@ -34,7 +34,8 @@ The project remains requirements-first, evidence-based, traceable, cross-module 
 - `docs/00-requirements/15`: critical clarification plan and session template.
 - `docs/00-requirements/16`–`17`: clarification-decision approval framework, initial register, and reusable decision template.
 - `docs/00-requirements/18`–`20`: assessment-only ERPNext/Frappe feasibility report, fit matrix, and PoC plan; no platform selection.
-- `docs/03-guides/`: the client's test and user guide.
+- `docs/03-guides/`: the client's test, user, and publishing guides.
+- `docs/rebuild/`: the Django + Next.js rebuild plan, Frappe parity inventory, proven behaviour, and lifecycles.
 - `.kiya/AI-DECISIONS.md`: decision register.
 - `.kiya/AI-HANDOFF.md`: current task continuation record.
 - `.kiya/AI-CHANGELOG.md`: concise project history.
