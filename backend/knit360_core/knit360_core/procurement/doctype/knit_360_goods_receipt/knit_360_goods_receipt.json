@@ -1,0 +1,139 @@
+{
+ "actions": [],
+ "allow_rename": 0,
+ "creation": "2026-09-22 00:00:00.000000",
+ "doctype": "DocType",
+ "editable_grid": 0,
+ "engine": "InnoDB",
+ "description": "FR-PROC-005 / FR-WH-001 - DR-P2P-006 Goods Receipt & Inward Gate Entry. Moves stock, so it posts.",
+ "field_order": [
+  "purchase_order",
+  "company",
+  "col_14",
+  "challan_number",
+  "challan_date",
+  "knit360_business_status",
+  "sec_13",
+  "carrier_name",
+  "vehicle_number",
+  "col_15",
+  "receiving_warehouse",
+  "sec_14",
+  "items"
+ ],
+ "fields": [
+  {
+   "fieldname": "purchase_order",
+   "fieldtype": "Link",
+   "label": "Purchase Order",
+   "description": "The Purchase Order these goods were ordered on, where there was one. Not required: opening stock, a customer return and a free sample all arrive without a purchase order, and no client can start using the system without entering opening stock. Matching a receipt against its order is three-way matching, which is `W7` and not built.",
+   "options": "KNIT 360 Purchase Order",
+   "in_list_view": 1
+  },
+  {
+   "fieldname": "company",
+   "fieldtype": "Link",
+   "label": "Company",
+   "description": "Company context",
+   "options": "KNIT 360 Company",
+   "reqd": 1
+  },
+  {
+   "fieldname": "col_14",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "challan_number",
+   "fieldtype": "Data",
+   "label": "Delivery Challan / Packing Slip No",
+   "description": "Supplier delivery challan / packing slip number"
+  },
+  {
+   "fieldname": "challan_date",
+   "fieldtype": "Date",
+   "label": "Challan Date",
+   "description": "Supplier delivery challan date"
+  },
+  {
+   "fieldname": "knit360_business_status",
+   "fieldtype": "Select",
+   "label": "Business Status",
+   "options": "Draft / Gate Logged\nReceived in Bay\nPending Inspection\nAccepted & Staged\nRejected at Gate\nCancelled",
+   "default": "Draft / Gate Logged",
+   "read_only": 1,
+   "in_standard_filter": 1,
+   "in_list_view": 1,
+   "description": "Where this document has got to. Moved with the buttons at the top of this form, never typed."
+  },
+  {
+   "fieldname": "sec_13",
+   "fieldtype": "Section Break",
+   "label": "Inward Gate"
+  },
+  {
+   "fieldname": "carrier_name",
+   "fieldtype": "Data",
+   "label": "Carrier Name",
+   "description": "Carrier name"
+  },
+  {
+   "fieldname": "vehicle_number",
+   "fieldtype": "Data",
+   "label": "Vehicle Number",
+   "description": "Vehicle number"
+  },
+  {
+   "fieldname": "col_15",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "receiving_warehouse",
+   "fieldtype": "Link",
+   "label": "Receiving Warehouse / Bay",
+   "description": "Where the goods are put away. Stock is counted per item per warehouse.",
+   "options": "KNIT 360 Warehouse",
+   "reqd": 1,
+   "in_list_view": 1
+  },
+  {
+   "fieldname": "sec_14",
+   "fieldtype": "Section Break",
+   "label": "Items"
+  },
+  {
+   "fieldname": "items",
+   "fieldtype": "Table",
+   "label": "Items",
+   "description": "Received item codes, arrived quantities",
+   "options": "KNIT 360 Goods Receipt Item"
+  }
+ ],
+ "index_web_pages_for_search": 0,
+ "links": [],
+ "modified": "2026-09-22 00:00:00.000000",
+ "modified_by": "Administrator",
+ "module": "Procurement",
+ "name": "KNIT 360 Goods Receipt",
+ "owner": "Administrator",
+ "permissions": [
+  {
+   "create": 1,
+   "delete": 1,
+   "email": 1,
+   "export": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "System Manager",
+   "share": 1,
+   "write": 1
+  }
+ ],
+ "sort_field": "creation",
+ "sort_order": "DESC",
+ "states": [],
+ "track_changes": 1,
+ "title_field": "purchase_order",
+ "autoname": "GRN-.YYYY.-.####",
+ "is_submittable": 1
+}

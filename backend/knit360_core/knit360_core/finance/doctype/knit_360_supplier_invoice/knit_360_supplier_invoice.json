@@ -1,0 +1,203 @@
+{
+ "actions": [],
+ "allow_rename": 0,
+ "creation": "2026-09-22 00:00:00.000000",
+ "doctype": "DocType",
+ "editable_grid": 0,
+ "engine": "InnoDB",
+ "description": "FR-PROC-006 / FR-FIN-002 - DR-P2P-009 Supplier Invoice & 3-Way Matching. Approval creates the payable.",
+ "field_order": [
+  "supplier",
+  "bill_no",
+  "bill_date",
+  "company",
+  "col_38",
+  "purchase_order",
+  "goods_receipt",
+  "currency",
+  "knit360_business_status",
+  "sec_28",
+  "items",
+  "sec_29",
+  "freight_and_ancillary",
+  "tax_template",
+  "col_39",
+  "statutory_tax_amount",
+  "net_total",
+  "grand_total",
+  "credit_to",
+  "outstanding_amount",
+  "payment_terms"
+ ],
+ "fields": [
+  {
+   "fieldname": "supplier",
+   "fieldtype": "Link",
+   "label": "Supplier",
+   "description": "From the PO reference",
+   "options": "KNIT 360 Supplier",
+   "reqd": 1,
+   "in_list_view": 1
+  },
+  {
+   "fieldname": "bill_no",
+   "fieldtype": "Data",
+   "label": "Vendor Invoice Number",
+   "description": "Vendor invoice number"
+  },
+  {
+   "fieldname": "bill_date",
+   "fieldtype": "Date",
+   "label": "Vendor Invoice Date",
+   "description": "Vendor invoice date"
+  },
+  {
+   "fieldname": "company",
+   "fieldtype": "Link",
+   "label": "Company",
+   "description": "Company context",
+   "options": "KNIT 360 Company",
+   "reqd": 1
+  },
+  {
+   "fieldname": "col_38",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "purchase_order",
+   "fieldtype": "Link",
+   "label": "Purchase Order",
+   "description": "PO reference (3-way match)",
+   "options": "KNIT 360 Purchase Order"
+  },
+  {
+   "fieldname": "goods_receipt",
+   "fieldtype": "Link",
+   "label": "Goods Receipt",
+   "description": "Goods Receipt reference (3-way match)",
+   "options": "KNIT 360 Goods Receipt"
+  },
+  {
+   "fieldname": "currency",
+   "fieldtype": "Link",
+   "label": "Currency",
+   "description": "Currency",
+   "options": "Currency"
+  },
+  {
+   "fieldname": "knit360_business_status",
+   "fieldtype": "Select",
+   "label": "Business Status",
+   "options": "Draft\nOn Hold / Variance Pending\nMatched & Approved\nPartially Paid\nPaid in Full\nCancelled",
+   "default": "Draft",
+   "read_only": 1,
+   "in_standard_filter": 1,
+   "in_list_view": 1,
+   "description": "Where this document has got to. Moved with the buttons at the top of this form, never typed."
+  },
+  {
+   "fieldname": "sec_28",
+   "fieldtype": "Section Break",
+   "label": "Items"
+  },
+  {
+   "fieldname": "items",
+   "fieldtype": "Table",
+   "label": "Items",
+   "description": "Vendor billed quantities, unit rates",
+   "options": "KNIT 360 Supplier Invoice Item"
+  },
+  {
+   "fieldname": "sec_29",
+   "fieldtype": "Section Break",
+   "label": "Charges & Tax"
+  },
+  {
+   "fieldname": "freight_and_ancillary",
+   "fieldtype": "Currency",
+   "label": "Freight / Ancillary Charges",
+   "description": "Freight/ancillary charges"
+  },
+  {
+   "fieldname": "tax_template",
+   "fieldtype": "Link",
+   "label": "Tax Template",
+   "description": "Statutory tax amounts",
+   "options": "KNIT 360 Tax Template"
+  },
+  {
+   "fieldname": "col_39",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "statutory_tax_amount",
+   "fieldtype": "Currency",
+   "label": "Statutory Tax Amount",
+   "description": "Statutory tax amounts"
+  },
+  {
+   "fieldname": "net_total",
+   "fieldtype": "Currency",
+   "label": "Net Total",
+   "description": "Accounts Payable -- sum of line amounts, computed",
+   "read_only": 1
+  },
+  {
+   "fieldname": "grand_total",
+   "fieldtype": "Currency",
+   "label": "Grand Total",
+   "description": "Accounts Payable -- net total plus freight and statutory tax. The amount payable to the supplier, computed.",
+   "read_only": 1,
+   "in_list_view": 1
+  },
+  {
+   "fieldname": "credit_to",
+   "fieldtype": "Link",
+   "label": "Credit To",
+   "options": "KNIT 360 Account",
+   "read_only": 1,
+   "description": "The payable account this bill credits. Resolved from the company's Default Payable Account when the bill is saved, so a payment can land exactly where the bill put the debt."
+  },
+  {
+   "fieldname": "outstanding_amount",
+   "fieldtype": "Currency",
+   "label": "Outstanding Amount",
+   "read_only": 1,
+   "description": "What is still owed on this bill. A cache of the ledger figure derived by what has been settled, refreshed whenever a payment settles against it."
+  },
+  {
+   "fieldname": "payment_terms",
+   "fieldtype": "Small Text",
+   "label": "Payment Terms",
+   "description": "Payment terms"
+  }
+ ],
+ "index_web_pages_for_search": 0,
+ "links": [],
+ "modified": "2026-09-22 00:00:00.000000",
+ "modified_by": "Administrator",
+ "module": "Finance",
+ "name": "KNIT 360 Supplier Invoice",
+ "owner": "Administrator",
+ "permissions": [
+  {
+   "create": 1,
+   "delete": 1,
+   "email": 1,
+   "export": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "System Manager",
+   "share": 1,
+   "write": 1
+  }
+ ],
+ "sort_field": "creation",
+ "sort_order": "DESC",
+ "states": [],
+ "track_changes": 1,
+ "title_field": "supplier",
+ "autoname": "PINV-.YYYY.-.####",
+ "is_submittable": 1
+}

@@ -27,8 +27,3 @@ backend/knit_core/standalone/*.db
 # Python packaging artifacts
 *.egg-info/
 .eggs/
-
-# Rebuild (DEC-063)
-backend/.venv/
-backend/media/
-backend/staticfiles/

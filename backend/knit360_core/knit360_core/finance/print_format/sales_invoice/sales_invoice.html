@@ -1,0 +1,25 @@
+{#
+	The invoice a customer is asked to pay -- FR-FIN-003.
+
+	A thin wrapper: it says what goes in each box, then includes the GST
+	tax-invoice layout (DEC-061), knit360_core/templates/print/tax_document.html.
+	Addresses, the buyer's order and the dispatch details come from the order
+	and the delivery note the invoice was made from, where it names them.
+#}
+{% set day = frappe.utils.format_date %}
+{% set cu = frappe.db.get_value("KNIT 360 Customer", doc.customer, ["customer_name", "address"], as_dict=True) or {} %}
+{% set so = (frappe.db.get_value("KNIT 360 Sales Order", doc.sales_order, ["customer_po_number", "customer_po_date", "billing_address", "shipping_address", "tax_gstin_context"], as_dict=True) if doc.sales_order else none) or {} %}
+{% set dn = (frappe.db.get_value("KNIT 360 Delivery Note", doc.delivery_note, ["delivery_note_date", "carrier_details", "tracking_number", "ship_to_address"], as_dict=True) if doc.delivery_note else none) or {} %}
+
+{% set heading = "TAX INVOICE" %}
+{% set copy_label = "Original For Recipient" %}
+{% set facts = [("Invoice No.", doc.name), ("Invoice Date", day(doc.posting_date)), ("Delivery Note", doc.delivery_note), ("Mode/Terms of Payment", doc.payment_terms), ("Sales Order", doc.sales_order), ("Due Date", day(doc.due_date))] %}
+{% set references = [("Buyer's Order No.", so.customer_po_number), ("Order Date", day(so.customer_po_date)), ("Dispatch Doc No.", dn.tracking_number), ("Delivery Note Date", day(dn.delivery_note_date)), ("Dispatch Through", dn.carrier_details), ("Destination", dn.ship_to_address)] %}
+{% set ship_to = (cu.customer_name or doc.customer, dn.ship_to_address or so.shipping_address or cu.address, so.tax_gstin_context) %}
+{% set bill_to = (cu.customer_name or doc.customer, so.billing_address or cu.address, so.tax_gstin_context) %}
+{% set box_label = "Terms of Delivery:" %}
+{% set box_text = "" %}
+{% set declaration = "We declare that this invoice shows the actual price of the goods described and that all particulars are true and correct." %}
+{% set footer = "This is a Computer Generated Invoice" %}
+
+{% include "knit360_core/templates/print/tax_document.html" %}

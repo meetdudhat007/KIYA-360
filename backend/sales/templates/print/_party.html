@@ -1,7 +1,0 @@
-<div class="h">{{ party.title }}</div>
-<div class="n">{{ party.name }}</div>
-<div class="s">{{ party.address|linebreaksbr }}</div>
-<table class="s kv">
-  <tr><td style="width:24%">GSTIN/UIN No</td><td>: {{ party.gstin }}</td></tr>
-  <tr><td>State Name</td><td>: {{ party.state }}{% if party.gstin %}, Code : {{ party.state_code }}{% endif %}</td></tr>
-</table>

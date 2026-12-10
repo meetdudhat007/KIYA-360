@@ -1,0 +1,50 @@
+{
+ "actions": [],
+ "allow_rename": 0,
+ "creation": "2026-09-22 00:00:00.000000",
+ "doctype": "DocType",
+ "editable_grid": 1,
+ "engine": "InnoDB",
+ "description": "FR-TAX-001 - Tax component rows.",
+ "field_order": [
+  "tax_component",
+  "rate",
+  "tax_account"
+ ],
+ "fields": [
+  {
+   "fieldname": "tax_component",
+   "fieldtype": "Data",
+   "label": "Component",
+   "description": "Claimed tax rates",
+   "in_list_view": 1
+  },
+  {
+   "fieldname": "rate",
+   "fieldtype": "Percent",
+   "label": "Rate",
+   "description": "Claimed tax rates",
+   "in_list_view": 1
+  },
+  {
+   "fieldname": "tax_account",
+   "fieldtype": "Link",
+   "label": "Posts To",
+   "description": "The account this component posts to. Left empty, the company's default output or input tax account is used.",
+   "options": "KNIT 360 Account"
+  }
+ ],
+ "index_web_pages_for_search": 0,
+ "links": [],
+ "modified": "2026-09-22 00:00:00.000000",
+ "modified_by": "Administrator",
+ "module": "Tax",
+ "name": "KNIT 360 Tax Template Row",
+ "owner": "Administrator",
+ "permissions": [],
+ "sort_field": "creation",
+ "sort_order": "DESC",
+ "states": [],
+ "track_changes": 1,
+ "istable": 1
+}

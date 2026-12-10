@@ -1,0 +1,173 @@
+{
+ "actions": [],
+ "allow_rename": 0,
+ "creation": "2026-09-22 00:00:00.000000",
+ "doctype": "DocType",
+ "editable_grid": 0,
+ "engine": "InnoDB",
+ "description": "FR-MFG-003 - DR-C2C-009 Shop Floor Production Execution. Distinct from the field-service work order (DR-A2S-007); doc 33 requires the two not share a schema.",
+ "field_order": [
+  "production_item",
+  "bom",
+  "qty_to_produce",
+  "company",
+  "col_25",
+  "knit360_business_status",
+  "posting_date",
+  "source_warehouse",
+  "target_warehouse",
+  "routing_sequence",
+  "assigned_workstations",
+  "sales_order",
+  "sec_materials",
+  "materials",
+  "total_material_cost",
+  "produced_unit_cost"
+ ],
+ "fields": [
+  {
+   "fieldname": "production_item",
+   "fieldtype": "Link",
+   "label": "Target Item",
+   "description": "The item this order makes.",
+   "reqd": 1,
+   "in_list_view": 1,
+   "options": "KNIT 360 Item"
+  },
+  {
+   "fieldname": "bom",
+   "fieldtype": "Link",
+   "label": "BOM",
+   "description": "The recipe: which materials, and how many of each, make one batch of the item.",
+   "options": "KNIT 360 BOM",
+   "reqd": 1
+  },
+  {
+   "fieldname": "qty_to_produce",
+   "fieldtype": "Float",
+   "label": "Quantity to Produce",
+   "description": "How many to make.",
+   "reqd": 1
+  },
+  {
+   "fieldname": "company",
+   "fieldtype": "Link",
+   "label": "Company",
+   "description": "Company context",
+   "options": "KNIT 360 Company",
+   "reqd": 1
+  },
+  {
+   "fieldname": "col_25",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "knit360_business_status",
+   "fieldtype": "Select",
+   "label": "Business Status",
+   "options": "Not Started\nIn Process\nStopped\nCompleted\nCancelled",
+   "default": "Not Started",
+   "read_only": 1,
+   "in_standard_filter": 1,
+   "in_list_view": 1,
+   "description": "Where this document has got to. Moved with the buttons at the top of this form, never typed."
+  },
+  {
+   "fieldname": "posting_date",
+   "fieldtype": "Date",
+   "label": "Production Date",
+   "default": "Today",
+   "description": "The date the materials are used and the finished goods come in."
+  },
+  {
+   "fieldname": "source_warehouse",
+   "fieldtype": "Link",
+   "label": "Raw Materials From",
+   "options": "KNIT 360 Warehouse",
+   "description": "The store the materials are taken from when production is completed."
+  },
+  {
+   "fieldname": "target_warehouse",
+   "fieldtype": "Link",
+   "label": "Finished Goods To",
+   "options": "KNIT 360 Warehouse",
+   "description": "The store the finished items go into."
+  },
+  {
+   "fieldname": "routing_sequence",
+   "fieldtype": "Small Text",
+   "label": "Routing Sequence",
+   "description": "Routing sequence"
+  },
+  {
+   "fieldname": "assigned_workstations",
+   "fieldtype": "Small Text",
+   "label": "Assigned Workstations",
+   "description": "Assigned workstations"
+  },
+  {
+   "fieldname": "sales_order",
+   "fieldtype": "Link",
+   "label": "Against Sales Order",
+   "description": "C2C linkage (DEP-001)",
+   "options": "KNIT 360 Sales Order"
+  },
+  {
+   "fieldname": "sec_materials",
+   "fieldtype": "Section Break",
+   "label": "Materials"
+  },
+  {
+   "fieldname": "materials",
+   "fieldtype": "Table",
+   "label": "Materials",
+   "options": "KNIT 360 Work Order Item",
+   "description": "Filled from the BOM for the quantity to produce. Completing the order takes exactly these out of stock."
+  },
+  {
+   "fieldname": "total_material_cost",
+   "fieldtype": "Currency",
+   "label": "Material Cost",
+   "read_only": 1,
+   "description": "What the materials cost, worked out by the stock ledger when they were used."
+  },
+  {
+   "fieldname": "produced_unit_cost",
+   "fieldtype": "Currency",
+   "label": "Cost per Unit Produced",
+   "read_only": 1,
+   "description": "Material cost divided by the quantity made. The finished goods enter stock at this cost."
+  }
+ ],
+ "index_web_pages_for_search": 0,
+ "links": [],
+ "modified": "2026-09-22 00:00:00.000000",
+ "modified_by": "Administrator",
+ "module": "Manufacturing",
+ "name": "KNIT 360 Work Order",
+ "owner": "Administrator",
+ "permissions": [
+  {
+   "create": 1,
+   "delete": 1,
+   "email": 1,
+   "export": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "System Manager",
+   "share": 1,
+   "write": 1,
+   "submit": 1,
+   "cancel": 1,
+   "amend": 0
+  }
+ ],
+ "sort_field": "creation",
+ "sort_order": "DESC",
+ "states": [],
+ "track_changes": 1,
+ "title_field": "production_item",
+ "autoname": "WO-.YYYY.-.####",
+ "is_submittable": 1
+}

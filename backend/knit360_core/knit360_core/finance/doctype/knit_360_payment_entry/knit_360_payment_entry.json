@@ -1,0 +1,169 @@
+{
+ "actions": [],
+ "allow_rename": 0,
+ "creation": "2026-09-22 00:00:00.000000",
+ "doctype": "DocType",
+ "editable_grid": 0,
+ "engine": "InnoDB",
+ "description": "FR-FIN-002 / FR-FIN-004 - DR-P2P-011 payment disbursement and DR-A2S-010 customer collection. One entry type with a direction, since both carry the same inputs.",
+ "field_order": [
+  "payment_direction",
+  "party_type",
+  "party",
+  "company",
+  "col_40",
+  "payment_date",
+  "amount",
+  "payment_mode",
+  "bank_account",
+  "knit360_business_status",
+  "sec_30",
+  "allocations",
+  "allocated_total",
+  "unallocated_amount",
+  "early_payment_discount"
+ ],
+ "fields": [
+  {
+   "fieldname": "payment_direction",
+   "fieldtype": "Select",
+   "label": "Direction",
+   "description": "Receive settles a customer's invoice; Pay settles a supplier's bill.",
+   "options": "Receive\nPay",
+   "default": "Receive",
+   "reqd": 1,
+   "in_list_view": 1
+  },
+  {
+   "fieldname": "party_type",
+   "fieldtype": "Select",
+   "label": "Party Type",
+   "options": "KNIT 360 Customer\nKNIT 360 Supplier",
+   "default": "KNIT 360 Customer",
+   "reqd": 1,
+   "description": "Whether this settles with a customer or a supplier."
+  },
+  {
+   "fieldname": "party",
+   "fieldtype": "Dynamic Link",
+   "label": "Party",
+   "description": "Who paid or was paid. A real reference, so a payment cannot name a party that does not exist.",
+   "reqd": 1,
+   "in_list_view": 1,
+   "options": "party_type"
+  },
+  {
+   "fieldname": "company",
+   "fieldtype": "Link",
+   "label": "Company",
+   "description": "Company context",
+   "options": "KNIT 360 Company",
+   "reqd": 1
+  },
+  {
+   "fieldname": "col_40",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "payment_date",
+   "fieldtype": "Date",
+   "label": "Payment Date",
+   "description": "Payment date",
+   "reqd": 1
+  },
+  {
+   "fieldname": "amount",
+   "fieldtype": "Currency",
+   "label": "Amount",
+   "description": "Disbursement amount / remittance amount",
+   "reqd": 1,
+   "in_list_view": 1
+  },
+  {
+   "fieldname": "payment_mode",
+   "fieldtype": "Link",
+   "label": "Payment Mode",
+   "description": "How the money moved (NEFT, RTGS, cheque, cash).",
+   "options": "KNIT 360 Mode of Payment"
+  },
+  {
+   "fieldname": "bank_account",
+   "fieldtype": "Link",
+   "label": "Bank Account",
+   "description": "The bank or cash account the money moved through. Debited on a receipt, credited on a payment.",
+   "options": "KNIT 360 Account",
+   "reqd": 1
+  },
+  {
+   "fieldname": "knit360_business_status",
+   "fieldtype": "Select",
+   "label": "Business Status",
+   "options": "Draft\nPending Bank Authorization\nDisbursed / Cleared\nRejected / Bounced\nCancelled",
+   "default": "Draft",
+   "read_only": 1,
+   "in_standard_filter": 1,
+   "in_list_view": 1,
+   "description": "Where this document has got to. Moved with the buttons at the top of this form, never typed."
+  },
+  {
+   "fieldname": "sec_30",
+   "fieldtype": "Section Break",
+   "label": "Allocation"
+  },
+  {
+   "fieldname": "allocations",
+   "fieldtype": "Table",
+   "label": "Allocations",
+   "description": "Invoice allocation schedule",
+   "options": "KNIT 360 Payment Allocation"
+  },
+  {
+   "fieldname": "allocated_total",
+   "fieldtype": "Currency",
+   "label": "Allocated",
+   "read_only": 1,
+   "description": "The part of this payment matched to documents, computed."
+  },
+  {
+   "fieldname": "unallocated_amount",
+   "fieldtype": "Currency",
+   "label": "Unallocated (held for the party)",
+   "read_only": 1,
+   "description": "The part not matched to any document. It is an advance held for the party, not income, and can be applied to a later invoice. Computed."
+  },
+  {
+   "fieldname": "early_payment_discount",
+   "fieldtype": "Currency",
+   "label": "Early Payment Discount",
+   "description": "Early payment discounts"
+  }
+ ],
+ "index_web_pages_for_search": 0,
+ "links": [],
+ "modified": "2026-09-22 00:00:00.000000",
+ "modified_by": "Administrator",
+ "module": "Finance",
+ "name": "KNIT 360 Payment Entry",
+ "owner": "Administrator",
+ "permissions": [
+  {
+   "create": 1,
+   "delete": 1,
+   "email": 1,
+   "export": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "System Manager",
+   "share": 1,
+   "write": 1
+  }
+ ],
+ "sort_field": "creation",
+ "sort_order": "DESC",
+ "states": [],
+ "track_changes": 1,
+ "title_field": "party",
+ "autoname": "PAY-.YYYY.-.####",
+ "is_submittable": 1
+}

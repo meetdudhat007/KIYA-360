@@ -1,0 +1,209 @@
+{
+ "actions": [],
+ "allow_rename": 0,
+ "creation": "2026-09-22 00:00:00.000000",
+ "doctype": "DocType",
+ "editable_grid": 0,
+ "engine": "InnoDB",
+ "description": "FR-AST-001 / FR-AST-002 / FR-AST-003 - DR-A2S-001 Asset / Installed Equipment Registry. This is the CUSTOMER INSTALLED BASE. Doc 33 requires it be kept architecturally distinct from corporate fixed assets.",
+ "field_order": [
+  "asset_name",
+  "asset_identifier",
+  "item_code",
+  "serial_number",
+  "company",
+  "col_27",
+  "customer",
+  "parent_asset",
+  "iot_identifier",
+  "commissioning_date",
+  "knit360_business_status",
+  "delivery_note",
+  "sales_order",
+  "sec_21",
+  "site_address",
+  "col_28",
+  "site_contact_person",
+  "operating_parameters",
+  "sec_history",
+  "service_history"
+ ],
+ "fields": [
+  {
+   "fieldname": "asset_name",
+   "fieldtype": "Data",
+   "label": "Asset Name / Model",
+   "description": "Asset name/model",
+   "reqd": 1,
+   "in_list_view": 1
+  },
+  {
+   "fieldname": "asset_identifier",
+   "fieldtype": "Data",
+   "label": "Asset / Machine Identifier",
+   "description": "Asset/Machine identifier"
+  },
+  {
+   "fieldname": "item_code",
+   "fieldtype": "Link",
+   "label": "Item",
+   "description": "The product this unit is.",
+   "options": "KNIT 360 Item"
+  },
+  {
+   "fieldname": "serial_number",
+   "fieldtype": "Data",
+   "label": "Serial Number",
+   "description": "The maker's serial number. One unit, one number."
+  },
+  {
+   "fieldname": "company",
+   "fieldtype": "Link",
+   "label": "Company",
+   "description": "Company context",
+   "options": "KNIT 360 Company",
+   "reqd": 1
+  },
+  {
+   "fieldname": "col_27",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "customer",
+   "fieldtype": "Link",
+   "label": "Customer",
+   "description": "Customer link",
+   "options": "KNIT 360 Customer"
+  },
+  {
+   "fieldname": "parent_asset",
+   "fieldtype": "Link",
+   "label": "Parent Equipment",
+   "description": "Parent equipment link (for sub-assemblies)",
+   "options": "KNIT 360 Asset"
+  },
+  {
+   "fieldname": "iot_identifier",
+   "fieldtype": "Data",
+   "label": "MAC / IoT Identifier",
+   "description": "MAC address / IoT identifier, optional"
+  },
+  {
+   "fieldname": "commissioning_date",
+   "fieldtype": "Date",
+   "label": "Commissioning Date",
+   "description": "The day the unit was installed and handed over. Needed before it can be marked Commissioned, and the warranty runs from it."
+  },
+  {
+   "fieldname": "knit360_business_status",
+   "fieldtype": "Select",
+   "label": "Business Status",
+   "options": "Registered\nCommissioned / Operational\nUnder Maintenance\nDegraded / Limited\nDecommissioned\nScrapped",
+   "default": "Registered",
+   "read_only": 1,
+   "in_standard_filter": 1,
+   "in_list_view": 1,
+   "description": "Where this document has got to. Moved with the buttons at the top of this form, never typed."
+  },
+  {
+   "fieldname": "delivery_note",
+   "fieldtype": "Link",
+   "label": "Delivered On",
+   "options": "KNIT 360 Delivery Note",
+   "read_only": 1,
+   "description": "The dispatch that delivered this unit, when it was registered from one."
+  },
+  {
+   "fieldname": "sales_order",
+   "fieldtype": "Link",
+   "label": "Sales Order",
+   "options": "KNIT 360 Sales Order",
+   "read_only": 1
+  },
+  {
+   "fieldname": "sec_21",
+   "fieldtype": "Section Break",
+   "label": "Installation Site"
+  },
+  {
+   "fieldname": "site_address",
+   "fieldtype": "Small Text",
+   "label": "Installation Site Address",
+   "description": "Installation site address"
+  },
+  {
+   "fieldname": "col_28",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "site_contact_person",
+   "fieldtype": "Data",
+   "label": "Site Contact Person",
+   "description": "Contact person"
+  },
+  {
+   "fieldname": "operating_parameters",
+   "fieldtype": "Text",
+   "label": "Operating Parameters",
+   "description": "Operating parameters"
+  },
+  {
+   "fieldname": "sec_history",
+   "fieldtype": "Section Break",
+   "label": "Service History"
+  },
+  {
+   "fieldname": "service_history",
+   "fieldtype": "HTML",
+   "label": "Service History"
+  }
+ ],
+ "index_web_pages_for_search": 0,
+ "links": [
+  {
+   "group": "Service",
+   "link_doctype": "KNIT 360 Service Request",
+   "link_fieldname": "asset"
+  },
+  {
+   "group": "Service",
+   "link_doctype": "KNIT 360 Field Work Order",
+   "link_fieldname": "asset"
+  },
+  {
+   "group": "Cover",
+   "link_doctype": "KNIT 360 Service Contract",
+   "link_fieldname": "asset"
+  },
+  {
+   "group": "Cover",
+   "link_doctype": "KNIT 360 Maintenance Schedule",
+   "link_fieldname": "asset"
+  }
+ ],
+ "modified": "2026-09-22 00:00:00.000000",
+ "modified_by": "Administrator",
+ "module": "Asset Management",
+ "name": "KNIT 360 Asset",
+ "owner": "Administrator",
+ "permissions": [
+  {
+   "create": 1,
+   "delete": 1,
+   "email": 1,
+   "export": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "System Manager",
+   "share": 1,
+   "write": 1
+  }
+ ],
+ "sort_field": "creation",
+ "sort_order": "DESC",
+ "states": [],
+ "track_changes": 1,
+ "title_field": "asset_name",
+ "autoname": "AST-.YYYY.-.####"
+}

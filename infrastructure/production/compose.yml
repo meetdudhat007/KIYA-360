@@ -1,0 +1,183 @@
+# KNIT 360 in production, on one server, with HTTPS and no domain of your own.
+#
+# Adapted from frappe_docker's pwd.yml (MIT): the same services -- web
+# backend, nginx frontend, socket.io, two job workers, the scheduler, MariaDB
+# and two Redis -- built from this repository's image, with passwords and the
+# site name taken from .env rather than written here, and HTTPS in front
+# (Caddy on a server, or a Cloudflare quick tunnel from a PC). Unlike the
+# development stack, the scheduler and workers run, so task reminders and
+# other background jobs work. The site starts empty: installing the app adds
+# its menus and dashboards, and no sample records.
+#
+# SITE_NAME is the site's name. On a server without a domain, use its IP
+# address with sslip.io, which points a name like 203-0-113-5.sslip.io at
+# 203.0.113.5; Caddy then gets a free certificate for it on its own.
+#
+# From the repository root (see docs/03-guides/publish_on_a_server.md):
+#   cp infrastructure/production/.env.example infrastructure/production/.env   # then edit it
+#   docker compose -f infrastructure/production/compose.yml --profile server up -d --build
+
+x-app: &app
+  image: knit360:latest
+  restart: unless-stopped
+  networks: [knit360]
+  volumes:
+    - sites:/home/frappe/frappe-bench/sites
+    - logs:/home/frappe/frappe-bench/logs
+
+x-after-config: &after-config
+  depends_on:
+    configurator:
+      condition: service_completed_successfully
+
+services:
+  backend:
+    <<: [*app, *after-config]
+    build:
+      context: ../..
+      dockerfile: infrastructure/production/Containerfile
+
+  configurator:
+    <<: *app
+    restart: "no"
+    entrypoint: ["bash", "-c"]
+    command:
+      - >
+        ls -1 apps > sites/apps.txt;
+        bench set-config -g db_host db;
+        bench set-config -gp db_port 3306;
+        bench set-config -g redis_cache "redis://redis-cache:6379";
+        bench set-config -g redis_queue "redis://redis-queue:6379";
+        bench set-config -g redis_socketio "redis://redis-queue:6379";
+        bench set-config -gp socketio_port 9000;
+    depends_on:
+      db:
+        condition: service_healthy
+
+  create-site:
+    <<: *app
+    restart: "no"
+    entrypoint: ["bash", "-c"]
+    command:
+      - >
+        wait-for-it -t 120 db:3306;
+        wait-for-it -t 120 redis-cache:6379;
+        wait-for-it -t 120 redis-queue:6379;
+        until [[ -n `grep -hs ^ sites/common_site_config.json | jq -r ".redis_queue // empty"` ]]; do
+        echo "Waiting for the configurator"; sleep 5;
+        done;
+        if [ -d "sites/$$SITE_NAME" ]; then
+        echo "Site $$SITE_NAME already exists";
+        else
+        bench new-site "$$SITE_NAME" --mariadb-user-host-login-scope='%'
+        --admin-password="$$ADMIN_PASSWORD" --db-root-username=root
+        --db-root-password="$$DB_ROOT_PASSWORD" --install-app knit360_core --set-default &&
+        bench --site "$$SITE_NAME" set-config host_name "https://$$SITE_NAME" &&
+        bench --site "$$SITE_NAME" enable-scheduler;
+        fi
+    environment:
+      SITE_NAME: ${SITE_NAME:?set SITE_NAME in .env}
+      ADMIN_PASSWORD: ${ADMIN_PASSWORD:?set ADMIN_PASSWORD in .env}
+      DB_ROOT_PASSWORD: ${DB_ROOT_PASSWORD:?set DB_ROOT_PASSWORD in .env}
+    depends_on:
+      configurator:
+        condition: service_completed_successfully
+
+  db:
+    image: mariadb:10.6
+    restart: unless-stopped
+    networks: [knit360]
+    command:
+      - --character-set-server=utf8mb4
+      - --collation-server=utf8mb4_unicode_ci
+      - --skip-character-set-client-handshake
+      - --skip-innodb-read-only-compressed
+    environment:
+      MARIADB_ROOT_PASSWORD: ${DB_ROOT_PASSWORD:?set DB_ROOT_PASSWORD in .env}
+    healthcheck:
+      test: ["CMD", "healthcheck.sh", "--connect", "--innodb_initialized"]
+      interval: 5s
+      retries: 20
+    volumes:
+      - db-data:/var/lib/mysql
+
+  frontend:
+    <<: *app
+    command: ["nginx-entrypoint.sh"]
+    environment:
+      BACKEND: backend:8000
+      SOCKETIO: websocket:9000
+      FRAPPE_SITE_NAME_HEADER: ${SITE_NAME}
+      UPSTREAM_REAL_IP_ADDRESS: 127.0.0.1
+      UPSTREAM_REAL_IP_HEADER: X-Forwarded-For
+      UPSTREAM_REAL_IP_RECURSIVE: "off"
+      PROXY_READ_TIMEOUT: 120
+      CLIENT_MAX_BODY_SIZE: 50m
+    depends_on: [backend, websocket]
+
+  websocket:
+    <<: [*app, *after-config]
+    command: ["node", "/home/frappe/frappe-bench/apps/frappe/socketio.js"]
+
+  queue-short:
+    <<: [*app, *after-config]
+    command: ["bench", "worker", "--queue", "short,default"]
+
+  queue-long:
+    <<: [*app, *after-config]
+    command: ["bench", "worker", "--queue", "long,default,short"]
+
+  scheduler:
+    <<: [*app, *after-config]
+    command: ["bench", "schedule"]
+
+  redis-cache:
+    image: redis:7-alpine
+    restart: unless-stopped
+    networks: [knit360]
+
+  redis-queue:
+    image: redis:7-alpine
+    restart: unless-stopped
+    networks: [knit360]
+    volumes:
+      - redis-queue-data:/data
+
+  # One of these two puts the site on the internet; pick it with --profile.
+  #
+  # --profile server: on a server with a public IP. Caddy fetches and renews a
+  # certificate for SITE_NAME by itself; ports 80 and 443 must be open.
+  caddy:
+    image: caddy:2.8
+    profiles: [server]
+    restart: unless-stopped
+    networks: [knit360]
+    ports: ["80:80", "443:443"]
+    environment:
+      SITE_NAME: ${SITE_NAME}
+      LETSENCRYPT_EMAIL: ${LETSENCRYPT_EMAIL:-}
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy-data:/data
+    depends_on: [frontend]
+
+  # --profile tunnel: on a PC with no public IP. A free Cloudflare quick
+  # tunnel gives a https://....trycloudflare.com address, printed in this
+  # service's log; it changes whenever the tunnel restarts.
+  tunnel:
+    image: cloudflare/cloudflared:2026.10.7
+    profiles: [tunnel]
+    restart: unless-stopped
+    networks: [knit360]
+    command: ["tunnel", "--no-autoupdate", "--url", "http://frontend:8080"]
+    depends_on: [frontend]
+
+volumes:
+  db-data:
+  redis-queue-data:
+  sites:
+  logs:
+  caddy-data:
+
+networks:
+  knit360:
